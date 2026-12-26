@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Tapis : apprendre le poker en jouant</title>
+<meta name="description" content="Une table de poker Texas Hold'em gratuite, sans argent réel, avec un coach qui explique chaque décision en français.">
+<meta name="theme-color" content="#174a39">
+<link rel="icon" href="icone.svg" type="image/svg+xml">
+<link rel="stylesheet" href="css/style.css">
+<script type="module" src="js/interface.js"></script>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
+  <symbol id="s-coeur" viewBox="0 0 100 100"><path d="M50 92C22 66 6 49 6 30 6 16 16 7 28 7c10 0 18 6 22 15C54 13 62 7 72 7c12 0 22 9 22 23 0 19-16 36-44 62Z"/></symbol>
+  <symbol id="s-carreau" viewBox="0 0 100 100"><path d="M50 4c9 17 21 32 36 46-15 14-27 29-36 46C41 79 29 64 14 50 29 36 41 21 50 4Z"/></symbol>
+  <symbol id="s-pique" viewBox="0 0 100 100"><path d="M50 5c7 14 42 35 42 58 0 12-9 19-19 19-8 0-14-3-18-9 1 9 5 16 12 22H33c7-6 11-13 12-22-4 6-10 9-18 9C17 82 8 75 8 63 8 40 43 19 50 5Z"/></symbol>
+  <symbol id="s-trefle" viewBox="0 0 100 100"><path d="M50 5a21 21 0 0 1 17 33 21 21 0 1 1-12 34c1 10 5 17 12 23H33c7-6 11-13 12-23a21 21 0 1 1-12-34A21 21 0 0 1 50 5Z"/></symbol>
+</svg>
+
+<header class="barre">
+  <h1>Tapis</h1>
+  <label class="bascule"><input type="checkbox" id="aide" role="switch"><span class="rail" aria-hidden="true"></span><span>Aide</span></label>
+  <nav>
+    <button type="button" data-ouvre="combinaisons">Combinaisons</button>
+    <button type="button" data-ouvre="but">Règles</button>
+    <button type="button" id="ouvrir-reglages">Réglages</button>
+  </nav>
+</header>
+
+<main>
+  <section class="table" aria-label="Table de jeu">
+    <div class="sieges" id="sieges"></div>
+    <div class="milieu">
+      <p class="pot" id="pot"></p>
+      <div class="tableau" id="tableau"></div>
+      <p class="annonce" id="annonce" aria-live="polite"></p>
+    </div>
+    <div class="moi" id="moi"></div>
+    <div class="commandes" id="commandes"></div>
+  </section>
+  <aside class="carnet" id="carnet" aria-label="Coach et journal">
+    <div id="coach"></div>
+    <details class="journal" id="journal-bloc"><summary>Journal de la main</summary><ol id="journal"></ol></details>
+  </aside>
+</main>
+
+<dialog id="accueil" class="accueil" aria-labelledby="titre-accueil">
+  <h2 id="titre-accueil">Apprends le poker en jouant</h2>
+  <p>Tu reçois deux cartes que toi seul vois. Cinq autres arrivent au milieu, pour tout le monde. Avec ces sept cartes, chacun fait sa meilleure main de cinq.</p>
+  <p>Tu gagnes de deux façons : avoir la meilleure main à la fin, ou faire abandonner tous les autres avant.</p>
+  <p>Avec l’aide, un coach te dit quoi faire à chaque tour et pourquoi. Les jetons sont faux : tu ne peux rien perdre.</p>
+  <div class="choix">
+    <button type="button" class="principal" data-debut="aide">Jouer avec l’aide</button>
+    <button type="button" data-debut="regles">Lire les règles d’abord</button>
+    <button type="button" data-debut="seul">Jouer sans aide</button>
+  </div>
+</dialog>
+
+<dialog id="reglages" class="reglages" aria-labelledby="titre-reglages">
+  <h2 id="titre-reglages">Réglages</h2>
+  <form method="dialog">
+    <fieldset><legend>Adversaires</legend>
+      <label><input type="radio" name="adversaires" value="1"> 1</label>
+      <label><input type="radio" name="adversaires" value="3"> 3</label>
+      <label><input type="radio" name="adversaires" value="5"> 5</label>
+      <p>Changer ce nombre commence une nouvelle partie.</p>
+    </fieldset>
+    <fieldset><legend>Vitesse des adversaires</legend>
+      <label><input type="radio" name="vitesse" value="lent"> Lente</label>
+      <label><input type="radio" name="vitesse" value="normal"> Normale</label>
+      <label><input type="radio" name="vitesse" value="rapide"> Rapide</label>
+    </fieldset>
+    <fieldset><legend>Lettres sur les cartes</legend>
+      <label><input type="radio" name="lettres" value="fr"> V, D, R</label>
+      <label><input type="radio" name="lettres" value="en"> J, Q, K</label>
+      <p>Valet, Dame, Roi. Les sites et les films utilisent souvent J, Q, K.</p>
+    </fieldset>
+    <div class="choix">
+      <button type="submit" class="principal">Fermer</button>
+      <button type="button" id="recommencer">Recommencer à 1 000 jetons</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="guide" class="guide" aria-labelledby="titre-guide">
+  <header><h2 id="titre-guide">Le poker de A à Z</h2><form method="dialog"><button>Fermer</button></form></header>
+  <div class="guide-corps">
+    <nav id="guide-sommaire" aria-label="Chapitres"></nav>
+    <article id="guide-texte" tabindex="-1"></article>
+  </div>
+</dialog>
+
+<div id="definition" popover="auto" class="definition"></div>
+<noscript>Ce jeu a besoin de JavaScript.</noscript>
+</body>
+</html>
