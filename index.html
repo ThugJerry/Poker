@@ -8,6 +8,7 @@
 <meta name="theme-color" content="#174a39">
 <link rel="icon" href="icone.svg" type="image/svg+xml">
 <link rel="stylesheet" href="css/style.css">
+<script type="importmap">{ "imports": { "three": "./js/vendor/three.module.js" } }</script>
 <script type="module" src="js/interface.js"></script>
 </head>
 <body>
@@ -30,6 +31,7 @@
 
 <main>
   <section class="table" aria-label="Table de jeu">
+    <div class="salle" id="salle" aria-hidden="true"><canvas></canvas><div class="etiquettes"></div><p class="attente">Les joueurs s’installent.</p></div>
     <div class="sieges" id="sieges"></div>
     <div class="milieu">
       <p class="pot" id="pot"></p>
@@ -65,6 +67,11 @@
       <label><input type="radio" name="adversaires" value="3"> 3</label>
       <label><input type="radio" name="adversaires" value="5"> 5</label>
       <p>Changer ce nombre commence une nouvelle partie.</p>
+    </fieldset>
+    <fieldset><legend>Affichage</legend>
+      <label><input type="radio" name="vue" value="3d"> Salle en 3D</label>
+      <label><input type="radio" name="vue" value="simple"> Simple</label>
+      <p>Choisis « Simple » si ton appareil rame ou chauffe.</p>
     </fieldset>
     <fieldset><legend>Vitesse des adversaires</legend>
       <label><input type="radio" name="vitesse" value="lent"> Lente</label>

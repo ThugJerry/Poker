@@ -135,3 +135,47 @@ test('60 000 mains au hasard : aucun jeton créé ni perdu, aucune partie bloqu�
     assert.ok(p.joueurs.every((j) => j.jetons >= 0));
   }
 });
+
+const { deciderPro, enPosition } = await import('../js/pro.js');
+const { conseiller } = await import('../js/coach.js');
+const { TECHNIQUES, TECHNIQUE_DE } = await import('../js/techniques.js');
+
+// Place des joueurs après le flop, avec des cartes choisies.
+function situation({ moi, tableau, styles, bouton = 0, agresseur = -1, mise = 0 }) {
+  const p = new Partie([{ nom: 'Toi', jetons: 1000 }, ...styles.map((style, k) => ({ nom: `J${k}`, style, jetons: 1000 }))], { hasard: hasardGraine(5) });
+  p.bouton = (bouton - 1 + p.joueurs.length) % p.joueurs.length;
+  p.demarrer();
+  while (p.aJouer >= 0) p.agir(p.droits().gratuit ? 'parole' : 'suivre');
+  p.avancer();
+  p.tableau = lire(tableau);
+  p.tour = { 3: 'flop', 4: 'turn', 5: 'river' }[p.tableau.length];
+  p.joueurs[0].cartes = lire(moi);
+  p.agresseur = agresseur;
+  while (p.aJouer !== 0) {
+    if (mise && !p.miseMax) p.agir('relancer', mise); else p.agir(p.droits().gratuit ? 'parole' : 'coucher');
+  }
+  return p;
+}
+const avis = (o) => deciderPro(situation(o), 0, hasardGraine(6), 2000);
+
+test('le coach applique la bonne technique', () => {
+  assert.equal(avis({ moi: 'Ah Kd', tableau: 'Qs 7h 2d', styles: ['prudente'], agresseur: 0 }).raison, 'continuation');
+  assert.notEqual(avis({ moi: 'Ah Kd', tableau: 'Qs 7h 2d', styles: ['curieuse'], agresseur: 0 }).raison, 'continuation', 'pas de bluff contre qui paie tout');
+  assert.equal(avis({ moi: 'Ah Kd', tableau: 'As Kh 7d 2c 9s', styles: ['curieuse'] }).raison, 'valeur-paieur');
+  assert.equal(avis({ moi: '9h 8h', tableau: 'Kh 4h 2c', styles: ['solide'] }).raison, 'semi-bluff');
+  assert.equal(avis({ moi: '7h 7d', tableau: '7s Kd 2c', styles: ['agressif'], mise: 20 }).raison, 'laisser-bluffer');
+  assert.equal(avis({ moi: '7h 3d', tableau: 'As Kd Qc', styles: ['prudente'], mise: 40 }).type, 'coucher');
+});
+
+test('position : le bouton parle en dernier', () => {
+  const p = situation({ moi: 'Ah Kd', tableau: 'Qs 7h 2d', styles: ['solide', 'solide'], bouton: 0 });
+  assert.equal(enPosition(p, 0), true);
+  assert.equal(enPosition(p, 1), false);
+});
+
+test('chaque raison du coach a une explication et une technique', () => {
+  for (const cle of Object.values(TECHNIQUE_DE)) assert.equal(TECHNIQUES[cle].length, 3, cle);
+  const p = situation({ moi: 'Ah Kd', tableau: 'Qs 7h 2d', styles: ['prudente'], agresseur: 0 });
+  const a = conseiller(p, 0, hasardGraine(1), 200);
+  assert.ok(a.pourquoi.length > 40 && a.technique);
+});

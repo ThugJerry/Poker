@@ -174,6 +174,36 @@ dialog h2 { font: 700 28px/1.15 var(--index); }
 .definition { border: 0; margin: auto auto 24px; max-width: min(460px, calc(100vw - 24px)); padding: 18px 22px; border-radius: 10px; background: var(--encre); color: #fff; box-shadow: 0 8px 30px #0008; }
 .definition strong { display: block; font: 700 19px/1.3 var(--index); }
 
+/* Salle en 3D : la scène remplit la zone de jeu, les boutons passent par-dessus. */
+.salle { display: none; }
+.table.en3d { background: #120c09; padding: 0; justify-content: flex-end; min-height: calc(100dvh - 58px); }
+.table.en3d::before { content: none; }
+.en3d .salle { display: block; position: absolute; inset: 0; overflow: hidden; --reserve: 150; }
+.en3d .salle canvas { display: block; width: 100%; height: 100%; opacity: 0; transition: opacity .6s; }
+.en3d .salle.pret canvas { opacity: 1; }
+.salle::after { content: ""; position: absolute; inset: auto 0 0; height: 210px; background: linear-gradient(#0c080600, #0c0806d9); pointer-events: none; }
+.attente { position: absolute; inset: 45% 0 auto; text-align: center; font-weight: 600; }
+.pret .attente { display: none; }
+.en3d .sieges, .en3d .milieu, .en3d .moi { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.en3d .commandes { z-index: 2; padding: 0 0 18px; }
+.etiquettes { position: absolute; inset: 0; opacity: 0; transition: opacity .6s .3s; }
+.pret .etiquettes { opacity: 1; }
+.etiquette { position: absolute; left: 0; top: 0; will-change: transform; display: grid; justify-items: center; gap: 4px; text-align: center; white-space: nowrap; pointer-events: none; }
+.plaque { background: #17110de0; border-radius: 6px; padding: 3px 10px; font-size: 15px; font-variant-numeric: tabular-nums; }
+.plaque span { color: #e2d6c4; margin-left: 4px; }
+.actif .plaque { background: var(--jeton); color: var(--encre); }
+.actif .plaque span { color: #4b3b06; }
+.etiquette.couche { opacity: .6; }
+.dit { font-size: 14px; font-weight: 700; padding: 2px 10px; border-radius: 6px; background: #17110de0; order: -1; }
+.dit.mise { background: #fff; color: var(--encre); }
+.moi3d { justify-items: start; }
+.moi3d .dit { order: 0; }
+.pot3d { background: #17110de0; border-radius: 6px; padding: 4px 14px; font-weight: 700; font-size: 17px; font-variant-numeric: tabular-nums; }
+.etiquette.titre3d { left: 50%; top: 14px; translate: -50% 0; font-size: 20px; background: var(--jeton); color: var(--encre); }
+.technique { border: 2px solid var(--feutre); border-radius: 8px; padding: 14px 16px; background: #fff; }
+.technique p + p { margin-top: 6px; }
+.repere { color: var(--encre-douce); font-size: 15px; }
+
 @media (max-width: 1100px) { main { grid-template-columns: minmax(0, 1fr) 340px; } .milieu { --carte: 66px; } .siege { --carte: 38px; } .siege .paire { min-height: 54px; } }
 @media (max-width: 860px) {
   .barre { padding: 6px 12px; gap: 12px; }
@@ -193,6 +223,16 @@ dialog h2 { font: 700 28px/1.15 var(--index); }
   .tableau { gap: 5px; }
   .annonce { font-size: 15px; line-height: 1.35; min-height: 41px; }
   .moi { --carte: 76px; gap: 14px; }
+  .table.en3d { min-height: calc(100dvh - 48px); padding: 0; }
+  .en3d .salle { --reserve: 208; }
+  .en3d .salle::after { content: none; }
+  .en3d .commandes { padding: 10px 12px calc(10px + env(safe-area-inset-bottom)); margin: 0; width: 100%; }
+  .plaque { font-size: 12px; padding: 2px 6px; }
+  .plaque span { margin-left: 1px; }
+  .etiquette:not(.moi3d) .plaque b, .etiquette:not(.moi3d) .plaque span { display: block; line-height: 1.25; }
+  .dit { font-size: 12px; padding: 1px 6px; }
+  .moi3d .plaque { font-size: 14px; }
+  .pot3d { font-size: 15px; padding: 3px 12px; }
   .commandes { position: sticky; bottom: 0; background: var(--feutre-ombre); margin: 0 -10px; width: calc(100% + 20px); padding: 10px 12px calc(10px + env(safe-area-inset-bottom)); min-height: 0; z-index: 2; }
   .boutons { gap: 7px; }
   .boutons button { font-size: 16px; padding: 8px 4px; }
@@ -219,6 +259,20 @@ dialog h2 { font: 700 28px/1.15 var(--index); }
   .combis li { grid-template-columns: 20px minmax(0, 1fr); gap: 6px 10px; }
   .combis li > div:last-child { grid-column: 2; }
   .grille { font-size: 10px; gap: 1px; }
+}
+/* Téléphone couché : la salle à gauche, les boutons en colonne à droite. */
+@media (max-height: 500px) and (orientation: landscape) and (max-width: 1100px) {
+  main { display: block; }
+  .carnet { max-height: none; position: static; }
+  .table.en3d { min-height: calc(100dvh - 48px); background: var(--feutre-ombre); }
+  .en3d .salle { right: 270px; --reserve: 8; }
+  .en3d .salle::after { content: none; }
+  .en3d .commandes { position: absolute; inset: 0 0 0 auto; width: 270px; margin: 0; padding: 10px 12px; display: flex; flex-direction: column; justify-content: flex-end; background: none; }
+  .en3d .boutons { flex-direction: column; display: flex; }
+  .en3d .boutons button { flex: none; padding: 6px 4px; }
+  .en3d .rapides button { font-size: 13px; padding: 7px 2px; }
+  .en3d .plaque, .en3d .dit { font-size: 11px; }
+  .en3d .etiquette:not(.moi3d) .plaque b, .en3d .etiquette:not(.moi3d) .plaque span { display: inline; }
 }
 @media (max-width: 480px) { .barre h1 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); } }
 @media (max-width: 370px) { .barre { gap: 6px; padding: 6px 8px; } .barre nav button { padding: 10px 4px; font-size: 13px; } }

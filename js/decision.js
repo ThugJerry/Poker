@@ -3,7 +3,7 @@ import { chances } from './chances.js';
 import { centile } from './depart.js';
 import { categorie, evaluer } from './mains.js';
 
-// Le même raisonnement sert au coach (NEUTRE) et aux adversaires (avec un caractère et des erreurs).
+// Le raisonnement des adversaires, avec un caractère et des erreurs. Celui du coach est dans pro.js.
 // large : joue plus (> 1) ou moins (< 1) de mains ; agressif : relance plus ou moins ;
 // bluff : probabilité de miser sans rien ; flou : erreur d'appréciation sur ses chances.
 // naif : ne tient pas compte des relances des autres, donc paie trop souvent.

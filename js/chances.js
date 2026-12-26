@@ -5,6 +5,7 @@ import { centile } from './depart.js';
 // adversaires : [{ part, force }]
 //   part  = fraction des meilleures mains de départ que ce joueur peut avoir (1 = n'importe quoi)
 //   force = nombre de tirages supplémentaires dont on garde le meilleur, quand il a misé après le flop
+//           (1,4 veut dire : un, et un deuxième 4 fois sur 10)
 export function chances(main, tableau, adversaires, essais = 1500, hasard = Math.random) {
   const vues = new Set([...main, ...tableau]);
   const reste = [];
@@ -33,7 +34,9 @@ export function chances(main, tableau, adversaires, essais = 1500, hasard = Math
     for (const adv of adversaires) {
       tirerMain(k, adv.part);
       if (tableau.length >= 3) {
-        for (let f = 0; f < adv.force; f++) {
+        const entier = Math.floor(adv.force);
+        const tours = entier + (adv.force > entier && hasard() < adv.force - entier ? 1 : 0);
+        for (let f = 0; f < tours; f++) {
           const a = reste[k], b = reste[k + 1];
           const avant = evaluer([a, b, ...tableau]);
           tirerMain(k, adv.part);

@@ -35,6 +35,7 @@ export class Partie {
     this.resultat = null;
     this.tableau = [];
     this.tour = 'preflop';
+    this.agresseur = -1; // dernier à avoir relancé avant le flop
     this.relances = 0; // relances avant le flop, sert à lire la force annoncée
     this.jeu = paquetFixe ? [...paquetFixe] : melanger(paquet(), this.hasard);
     for (const j of this.joueurs) {
@@ -142,6 +143,7 @@ export class Partie {
       j.derniere = { type: premiere ? 'miser' : 'relancer', montant: j.mise, tapis: j.tapis };
       if (this.tour === 'preflop') {
         this.relances++;
+        this.agresseur = i;
         j.lecture.part = Math.min(j.lecture.part, [0.28, 0.09, 0.04][Math.min(this.relances, 3) - 1]);
       } else {
         j.lecture.force = Math.min(j.lecture.force + 1, 2);

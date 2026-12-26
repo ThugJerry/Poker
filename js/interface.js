@@ -2,6 +2,7 @@ import { ADVERSAIRES } from './adversaires.js';
 import { choisirLettres, dessinerCarte } from './cartes-dessin.js';
 import { conseiller, LEXIQUE, nb, NOMS_TOURS } from './coach.js';
 import { decider } from './decision.js';
+import { Fiches } from './fiches.js';
 import { installerGuide } from './guide.js';
 import { cinqMeilleures, decrire, pourquoiBat } from './mains.js';
 import { Partie } from './partie.js';
@@ -11,7 +12,7 @@ const DEPART = 1000;
 const DELAIS = { lent: 1700, normal: 950, rapide: 350 };
 const CLE = 'tapis-poker';
 
-const memoire = { aide: true, adversaires: 3, vitesse: 'normal', lettres: 'fr', jetons: DEPART, vu: false };
+const memoire = { aide: true, adversaires: 3, vitesse: 'normal', lettres: 'fr', vue: '3d', jetons: DEPART, vu: false };
 try { Object.assign(memoire, JSON.parse(localStorage.getItem(CLE) ?? '{}')); } catch { /* navigation privée : on joue sans mémoire */ }
 const retenir = () => { try { localStorage.setItem(CLE, JSON.stringify(memoire)); } catch { /* idem */ } };
 
@@ -23,6 +24,8 @@ let decisions = [];    // ce que le coach a dit et ce que le joueur a fait
 let evenements = [];   // journal de la main
 let accelere = false;  // le joueur est couché et veut voir la fin tout de suite
 let posees = 0;        // cartes communes déjà affichées
+let salle = null;      // vue 3D, chargée seulement si on s'en sert
+let fiches = new Fiches();
 let etat = 'attente';  // 'attente' | 'decision' | 'fin'
 
 const avecLexique = (t) => t.replace(/ ([:?!%])/g, '\u00a0$1').replace(/\[\[([^|\]]+)(?:\|([^\]]+))?\]\]/g, (_, cle, texte) => `<button type="button" class="mot" data-mot="${cle}">${texte ?? cle}</button>`);
@@ -48,8 +51,35 @@ function nouvellePartie(jetons = DEPART) {
     { nom: 'Toi', jetons },
     ...ADVERSAIRES.slice(0, memoire.adversaires).map((a) => ({ nom: a.nom, jetons: DEPART, style: a.style, conseil: a.conseil, profil: a.profil })),
   ]);
+  fiches = new Fiches();
   envoyer(null);
-  boucle(session);
+  lancer(session);
+}
+
+async function lancer(moi) {
+  await ouvrirSalle();
+  if (moi === session) boucle(moi);
+}
+
+// Charge three.js et la salle à la demande. En cas d'échec, le jeu continue avec l'affichage simple.
+async function ouvrirSalle() {
+  const table = document.querySelector('.table');
+  table.classList.toggle('en3d', memoire.vue === '3d');
+  if (memoire.vue !== '3d') return;
+  const zone = $('salle');
+  try {
+    if (!salle) {
+      const { Salle } = await import('./salle/salle.js');
+      salle ??= new Salle(zone);
+    }
+    if (!p) return;
+    await salle.installer(p.joueurs.slice(1).map((j) => j.nom));
+    zone.classList.add('pret');
+  } catch (e) {
+    console.warn('Vue 3D indisponible :', e);
+    memoire.vue = 'simple';
+    table.classList.remove('en3d');
+  }
 }
 
 async function boucle(moi) {
@@ -68,6 +98,7 @@ async function jouerMain(moi) {
     if (j.jetons <= 0) { j.jetons = DEPART; evenements.push(`${j.nom} reprend ${nb(DEPART)} jetons.`); }
   }
   p.demarrer();
+  fiches.nouvelleMain(p.joueurs.slice(1).map((j) => j.nom));
   const pose = (i, quoi) => (i === 0 ? `Tu poses la ${quoi} blinde (${p.joueurs[i].mise}).` : `${nom(i)} pose la ${quoi} blinde (${p.joueurs[i].mise}).`);
   evenements.push({ tour: 'preflop' }, pose(p.iPetite, 'petite'), pose(p.iGrosse, 'grosse'));
   annoncer('Nouvelle main. Voici tes deux cartes.');
@@ -134,6 +165,8 @@ function raconter(a) {
     miser: [`Tu mises ${m}.`, `mise ${m}${t}.`],
     relancer: [`Tu relances à ${m}.`, `relance à ${m}${t}.`],
   }[a.type];
+  if (!toi) fiches.action(nom(a.joueur), p.tour, a.type);
+  if (memoire.vue === '3d') salle?.action(a.joueur, a.type, a.montant, p.pot);
   const phrase = toi ? formes[0] : `${nom(a.joueur)} ${formes[1]}`;
   evenements.push(phrase);
   annoncer(phrase);
@@ -237,6 +270,7 @@ function afficher() {
     <div class="infos"><div class="nom">Toi${p.bouton === 0 ? bouton : ''}</div><div class="jetons">${nb(moi.jetons)} jetons</div>
     <div class="parle ${mise ? 'mise' : ''}">${texte}</div></div>`;
 
+  if (memoire.vue === '3d') salle?.maj(p, r ? bilan().titre : '');
   afficherCommandes();
   afficherCoach();
   $('journal').innerHTML = evenements.map((e) => (e.tour ? `<li class="tour">${NOMS_TOURS[e.tour]}</li>` : `<li>${e}</li>`)).join('');
@@ -289,9 +323,10 @@ function majMontant(v) {
 }
 
 function blocEnFace() {
-  const relanceurs = p.joueurs.filter((j, i) => i && !j.couche && (j.lecture.part <= 0.28 || j.lecture.force > 0));
-  if (!relanceurs.length) return '';
-  return `<section><h3>En face</h3><ul>${relanceurs.map((j) => `<li><strong>${j.nom}</strong> a misé dans cette main. Style ${j.style} : ${j.conseil}</li>`).join('')}</ul></section>`;
+  const attaque = (j) => j.lecture.part <= 0.28 || j.lecture.force > 0;
+  const enFace = p.joueurs.filter((j, i) => i && !j.couche && (attaque(j) || (p.tour !== 'preflop' && fiches.resume(j.nom))));
+  if (!enFace.length) return '';
+  return `<section><h3>En face</h3><ul>${enFace.map((j) => `<li><strong>${j.nom}</strong>${attaque(j) ? ' a misé dans cette main.' : ''} Style ${j.style} : ${j.conseil} ${fiches.resume(j.nom) ?? ''}</li>`).join('')}</ul></section>`;
 }
 
 function balance(a) {
@@ -299,7 +334,7 @@ function balance(a) {
   const contre = a.nb > 1 ? `contre ${a.nb} adversaires` : 'contre 1 adversaire';
   const seuil = a.aPayer ? `<div class="seuil" style="left:${y}%"></div><span class="bas" style="${y > 50 ? `right:${100 - y}%` : `left:${y}%`}">Prix : il faut ${y} %</span>` : '';
   return `<section><h3>Tes chances et le [[prix]]</h3><p>Tu gagnes ${a.frequence} ${contre}.${a.aPayer ? '' : ' Tu n’as rien à payer pour l’instant.'}</p>
-    <div class="balance" role="img" aria-label="Chances ${x} %${a.aPayer ? `, prix ${y} %` : ''}"${a.aPayer ? '' : ' style="margin-bottom:0"'}><div class="part" style="width:${x}%"></div><span class="haut">Tes chances : ${x} %</span>${seuil}</div></section>`;
+    <div class="balance" role="img" aria-label="Chances ${x} %${a.aPayer ? `, prix ${y} %` : ''}"${a.aPayer ? '' : ' style="margin-bottom:0"'}><div class="part" style="width:${x}%"></div><span class="haut">Tes chances : ${x} %</span>${seuil}</div>${a.type === 'coucher' && x > y ? '<p>Tes chances dépassent le prix, mais elles comptent comme si la main s’arrêtait là. D’autres mises vont suivre, et une main faible devra souvent abandonner après avoir payé.</p>' : ''}</section>`;
 }
 
 function afficherCoach() {
@@ -314,6 +349,7 @@ function afficherCoach() {
     const a = avis;
     h = `<div><h2>${NOMS_TOURS[a.tour]}</h2><p class="ou">${a.ou}</p></div>
       <section class="conseil"><h2>Conseil : ${verbeConseil(a)}</h2><p>${a.pourquoi}</p>${a.serre ? '<p class="serre">C’est serré : l’autre choix se défend aussi.</p>' : ''}</section>
+      ${a.technique ? `<section class="technique"><h3>Technique de pro : ${minuscule(a.technique[0])}</h3><p>${a.technique[1]}</p><p class="repere">${a.technique[2]}</p></section>` : ''}
       <section><h3>Ta main : ${minuscule(a.main).replace(/^(as|roi|dame|valet)\b/, (m) => m[0].toUpperCase() + m.slice(1))}</h3><p>${a.noteMain}</p></section>
       ${a.tirage ? `<section><h3>Ce qui peut arriver</h3><p>${a.tirage}</p></section>` : ''}
       ${balance(a)}
@@ -345,6 +381,7 @@ function retourSurDecisions(b) {
     if (b.net < 0 && der.avis.eq >= 0.55) h += `<p>À ta dernière décision, tu avais ${Math.round(der.avis.eq * 100)} % de chances. Tu as perdu cette fois, mais jouer comme ça rapporte sur la durée.</p>`;
     if (b.net > 0 && paye && der.avis.eq < der.avis.prix) h += '<p>Tu as gagné, mais avec de la chance : à ce prix-là, tu perdrais des jetons sur la durée.</p>';
   }
+  if (b.net <= -300) h += '<p><strong>Attention au tilt.</strong> Après une grosse perte, on a envie de se refaire tout de suite et on joue trop de mains. Reviens aux bonnes mains de départ.</p>';
   if (p.joueurs[0].couche && suivi(der) && der.tour !== 'preflop') h += '<p>Se coucher au bon moment est une bonne décision, même si ta main aurait pu gagner.</p>';
   return h;
 }
@@ -392,14 +429,15 @@ document.querySelector('.barre nav').addEventListener('click', (e) => {
 });
 
 $('ouvrir-reglages').addEventListener('click', () => {
-  for (const n of ['adversaires', 'vitesse', 'lettres']) document.querySelector(`[name=${n}][value="${memoire[n]}"]`).checked = true;
+  for (const n of ['adversaires', 'vitesse', 'lettres', 'vue']) document.querySelector(`[name=${n}][value="${memoire[n]}"]`).checked = true;
   $('reglages').showModal();
 });
 $('reglages').addEventListener('change', (e) => {
   const { name, value } = e.target;
   memoire[name] = name === 'adversaires' ? Number(value) : value;
   retenir();
-  if (name === 'lettres') { choisirLettres(value); afficher(); }
+  if (name === 'lettres') { choisirLettres(value); salle?.changerLettres(); afficher(); }
+  if (name === 'vue') ouvrirSalle().then(afficher);
   if (name === 'adversaires') nouvellePartie();
 });
 $('recommencer').addEventListener('click', () => { $('reglages').close(); nouvellePartie(); });
@@ -419,5 +457,8 @@ $('accueil').addEventListener('close', () => {
 });
 
 choisirLettres(memoire.lettres);
+ouvrirSalle();
 if (memoire.vu) nouvellePartie(memoire.jetons || DEPART);
 else $('accueil').showModal();
+
+if (location.hash === '#essai') window.essai = { get p() { return p; }, get salle() { return salle; } };

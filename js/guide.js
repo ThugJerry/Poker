@@ -2,6 +2,7 @@ import { lire, NOMS_RANGS } from './cartes.js';
 import { LEXIQUE } from './coach.js';
 import { centileType } from './depart.js';
 import { dessinerCarte, lettre } from './cartes-dessin.js';
+import { TECHNIQUES } from './techniques.js';
 
 const cartes = (t, sert) => lire(t).map((c, i) => dessinerCarte(c, sert && i < sert ? 'sert' : '')).join('');
 const exemple = (...blocs) => `<div class="exemple">${blocs.map(([nom, t]) => `<div><small>${nom}</small><span class="cs">${cartes(t)}</span></div>`).join('')}</div>`;
@@ -88,6 +89,20 @@ const CHAPITRES = {
   position: ['La position', () => `
     <p>Parler en dernier est un gros avantage. Tu vois si les autres misent ou passent avant de choisir.</p>
     <ul><li><strong>Au bouton (D)</strong> : tu parles en dernier après le flop. Tu peux jouer plus de mains.</li><li><strong>Dans les premiers</strong> : tu ne sais rien des autres. Garde seulement les bonnes mains.</li><li><strong>Dans les blindes</strong> : tu as déjà payé une partie, mais tu parleras tôt après le flop.</li></ul>`],
+  pro: ['Les techniques de pro', () => `
+    <p>Le coach se sert de ces techniques et te dit laquelle il applique. Elles sont rangées dans l’ordre où on les apprend.</p>
+    ${Object.values(TECHNIQUES).map(([t, x, y]) => `<h4>${t}</h4><p>${x}</p><p class="repere">${y}</p>`).join('')}
+    <h4>D’où ça vient</h4>
+    <p>D’articles de joueurs et d’écoles de poker (PokerStrategy, Card Player, GTO Wizard, PokerNews). La liste, avec les points où ils ne sont pas d’accord, est dans <a href="https://github.com/ThugJerry/Poker/blob/main/SOURCES.md">les sources</a>.</p>`],
+  profils: ['Lire ses adversaires', () => `
+    <p>Un pro ne joue pas de la même façon contre tout le monde. Il regarde deux choses : combien de mains l’autre joue, et combien de fois il relance.</p>
+    <ul><li><strong>Il joue peu et relance peu</strong> : prudent. Quand il mise, crois-le. Vole-lui ses blindes.</li>
+    <li><strong>Il joue beaucoup et paie tout</strong> : ne le bluffe jamais. Mise gros avec tes bonnes mains.</li>
+    <li><strong>Il joue beaucoup et relance beaucoup</strong> : agressif. Attends une bonne main et laisse-le miser à ta place.</li>
+    <li><strong>Il joue environ une main sur quatre et relance souvent</strong> : solide. Évite les gros pots sans une vraie main.</li></ul>
+    <p style="margin-top:14px">Après quelques mains, le panneau « En face » affiche ces chiffres pour chaque joueur.</p>
+    <h4>Attention au tilt</h4>
+    <p>Le tilt, c’est jouer n’importe comment parce qu’on vient de perdre gros. Tous les joueurs le connaissent. Le remède est simple : revenir aux bonnes mains de départ, ou faire une pause.</p>`],
   erreurs: ['Les erreurs classiques', () => `
     <ol class="suite">
       <li><strong>Jouer toutes les mains.</strong> Se coucher ne coûte rien, ou presque.</li>

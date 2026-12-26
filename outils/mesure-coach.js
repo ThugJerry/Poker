@@ -15,7 +15,7 @@ const hasardeux = (p, i, g) => {
 };
 function mesurer(nom, strategie, nbAdv) {
   const g = hasardGraine(42);
-  const p = new Partie([{ jetons: 1000 }, ...ADVERSAIRES.slice(0, nbAdv).map(() => ({ jetons: 1000 }))], { hasard: g });
+  const p = new Partie([{ nom: 'Toi', jetons: 1000 }, ...ADVERSAIRES.slice(0, nbAdv).map((a) => ({ nom: a.nom, style: a.style, jetons: 1000 }))], { hasard: g });
   let net = 0, carres = 0, couche = 0;
   const par = new Array(nbAdv + 1).fill(0);
   for (let m = 0; m < MAINS; m++) {
@@ -25,7 +25,7 @@ function mesurer(nom, strategie, nbAdv) {
       if (p.aJouer < 0) { p.avancer(); continue; }
       const i = p.aJouer;
       const a = i === 0 ? strategie(p, i, g) : decider(p, i, ADVERSAIRES[i - 1].profil, g, 120);
-      if (a.pourquoi !== undefined && /undefined|NaN|null/.test(JSON.stringify([a.pourquoi, a.main, a.noteMain, a.tirage ?? '', a.dangers, a.autres, a.verbe]))) throw new Error(JSON.stringify(a));
+      if (a.pourquoi !== undefined && /undefined|NaN|null/.test(JSON.stringify([a.pourquoi, a.main, a.noteMain, a.tirage ?? '', a.dangers, a.autres, a.verbe, a.technique?.length ?? 'undefined']))) throw new Error(JSON.stringify(a));
       if (i === 0 && a.type === 'coucher' && p.tour === 'preflop') couche++;
       p.agir(a.type, a.montant);
     }

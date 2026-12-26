@@ -1,6 +1,8 @@
 import { NOMS_RANGS, pluriel, rang } from './cartes.js';
-import { dangers, decider } from './decision.js';
+import { dangers } from './decision.js';
 import { categorie, decrire, evaluer, rangNote } from './mains.js';
+import { caractere, deciderPro } from './pro.js';
+import { TECHNIQUE_DE, TECHNIQUES } from './techniques.js';
 
 // Les mots entre [[...]] ouvrent leur définition dans l'interface.
 export const LEXIQUE = {
@@ -43,6 +45,8 @@ function surCombien(x) {
   if (x >= 0.63) return '2 fois sur 3';
   if (x >= 0.55) return 'un peu plus d’une fois sur deux';
   if (x >= 0.45) return 'environ une fois sur deux';
+  if (x >= 0.42) return 'presque une fois sur deux';
+  if (x >= 0.37) return 'environ 2 fois sur 5';
   if (x >= 0.29) return 'environ une fois sur trois';
   if (x >= 0.225) return 'environ une fois sur quatre';
   if (x >= 0.18) return 'environ une fois sur cinq';
@@ -149,52 +153,62 @@ function pourquoi(d, p, j) {
   const { eq, prix, aPayer, pot } = d;
   const vs = d.nb > 1 ? `${d.nb} adversaires` : 'un seul adversaire';
   const priceTxt = `Tu paies ${nb(aPayer)} pour un [[pot]] qui fera ${nb(pot + aPayer)}`;
-  const place = d.derriere >= 3 ? `Il reste ${d.derriere} joueurs à parler après toi : il faut une main plus solide.`
+  const payeur = p.joueurs.find((x) => x !== j && !x.couche && caractere(x).paie)?.nom;
+  const place = p.joueurs.length === 2 ? 'À deux, on peut jouer plus de 8 mains sur 10, mais pas celle-ci.' : d.derriere >= 3 ? `Il reste ${d.derriere} joueurs à parler après toi : il faut une main plus solide.`
     : d.derriere <= 1 ? 'Presque plus personne ne parle après toi : tu peux jouer un peu plus de mains.' : '';
   switch (d.raison) {
     case 'gratuit': return 'Continuer ne te coûte rien. Regarde le [[flop]] gratuitement : on ne se couche jamais quand c’est gratuit.';
-    case 'ouvrir': return `Ta main est assez bonne pour attaquer. En relançant, tu fais grossir le [[pot]] quand tu es bien placé, et tu fais partir les mains faibles qui pourraient avoir de la chance. ${place}`;
-    case 'entrer': return `Ta main mérite de voir le [[flop]], mais d’autres joueurs sont déjà là : payer suffit. ${place}`;
+    case 'ouvrir': return `Personne n’est encore entré et ta main est assez bonne pour attaquer. Relance : tu peux gagner tout de suite, ou garder l’avantage pour la suite. ${place}`;
+    case 'isoler': return `${d.limps > 1 ? `${d.limps} joueurs ont` : 'Un joueur a'} seulement payé la blinde, ce qui annonce rarement une grosse main. Relance pour le faire payer et pour jouer contre peu de monde.`;
+    case 'potentiel': return 'Ta main est faible telle quelle, mais elle peut devenir énorme. Plusieurs joueurs sont entrés : si tu touches, il y aura du monde pour payer.';
     case 'completer': return `Tu as déjà posé une [[blindes|blinde]] : il ne manque que ${nb(aPayer)}. À ce prix, ça vaut le coup de voir le [[flop]].`;
     case 'faible': return `Ta main n’est pas assez bonne. Se coucher ici ne coûte ${j.mise ? `que ta [[blindes|blinde]] (${nb(j.mise)})` : 'rien'}, et les bons joueurs se couchent la plupart du temps. ${place}`;
-    case 'surrelancer': return 'Tu as une des toutes meilleures mains du jeu. Relance encore : tu veux mettre un maximum de jetons pendant que tu es devant.';
+    case 'surrelancer': return `Tu as une des meilleures mains possibles face à cette relance. Relance encore : tu veux mettre un maximum de jetons pendant que tu es devant.`;
+    case 'bloqueur': return 'Ta main n’est pas assez forte pour simplement payer, mais ton As rend les grosses mains plus rares en face. Et ce joueur sait se coucher : surrelance.';
+    case 'defendre-grosse': return `Ta grosse blinde est déjà au milieu, donc ton [[prix]] est bon : ${priceTxt.toLowerCase()}. Ta main suffit pour voir le [[flop]].`;
     case 'defendre': return `Quelqu’un a relancé, donc annoncé du jeu. Ta main tient la route et le [[prix]] est correct : ${priceTxt.toLowerCase()}.`;
+    case 'brelan': return `Ta petite paire est sans doute derrière. Mais si une troisième carte tombe, tu auras un [[brelan]] que personne ne verra venir. Payer ${nb(aPayer)} reste peu par rapport aux jetons à gagner.`;
     case 'contre-relance': return `Quelqu’un a déjà annoncé une bonne main. La tienne est probablement derrière : attends une meilleure occasion.`;
     case 'cher-oui': return `C’est cher, mais tu devrais gagner ${surCombien(eq)}, et il suffit de ${pc(prix)}. ${priceTxt}.`;
     case 'cher-non': return `C’est trop cher. ${priceTxt} : il faudrait gagner ${pc(prix)} du temps avec une marge, et tu en es à ${pc(eq)}.`;
-    case 'valeur':
-      if (d.type === 'suivre') return 'Tu es sans doute devant, et tu ne peux plus faire monter : paie.';
-      return aPayer
-        ? `Tu gagnes ${surCombien(eq)} : ne te contente pas de payer. Relance pour que les mains moins bonnes mettent plus de jetons.`
-        : `Tu es probablement devant contre ${vs}. ${p.tour === 'river'
-          ? 'Mise pour que des mains moins bonnes paient. C’est ta dernière occasion de grossir le [[pot]].'
-          : 'Mise pour faire payer ceux qui veulent continuer. Si tu fais [[parole]], ils verront la prochaine carte gratuitement.'}`;
+    case 'valeur': return `Tu es probablement devant contre ${vs}. ${p.tour === 'river'
+      ? 'Mise pour que des mains moins bonnes paient. C’est ta dernière occasion de grossir le [[pot]].'
+      : d.humide ? 'Le tableau offre des [[tirage|tirages]] : mise assez gros pour que les tenter coûte cher.' : 'Mise pour faire payer ceux qui veulent continuer.'}`;
+    case 'valeur-fine': return `Tu es sans doute devant, mais de peu. Une petite mise se fait payer par des mains moins bonnes, sans te mettre en danger.`;
+    case 'valeur-paieur': return `Tu es probablement devant, et ${payeur} paie presque tout. Mise gros : chaque jeton de plus vient d’une main moins bonne que la tienne.`;
+    case 'relance-valeur': return `Tu gagnes ${surCombien(eq)} : ne te contente pas de payer. Relance pour que les mains moins bonnes mettent plus de jetons.`;
+    case 'laisser-bluffer': return `Ta main est énorme, et ${d.miseur} mise souvent sans rien. Si tu relances, il n’y a plus de client. Paie, et laisse venir la mise suivante.`;
+    case 'engage': return `Il te reste peu de jetons par rapport au [[pot]], et ta main est bonne : tu gagnes ${surCombien(eq)}. Mets tout maintenant${p.tour === 'river' ? '' : ', avant que quelqu’un ne tire une meilleure carte'}.`;
+    case 'continuation': return 'Tu as relancé avant le [[flop]], donc on t’imagine une belle main. Tu n’as rien de solide, mais l’autre non plus la plupart du temps. Une petite mise peut suffire à gagner le [[pot]].';
+    case 'bluff-river': return 'Tu ne peux pas gagner en montrant tes cartes. Mais tu as mené le coup depuis le début, et ce joueur sait se coucher. Mise un demi-pot : il suffit que ça marche 1 fois sur 3.';
     case 'semi-bluff': return `Tu n’as pas encore ta combinaison, mais beaucoup de cartes te la donnent. En misant, tu gagnes de deux façons : l’autre se couche, ou ta carte arrive.`;
     case 'moyenne': return 'Ta main est correcte, sans plus. Si tu mises, seules les meilleures mains te paieront. Garde le [[pot]] petit.';
     case 'attendre': return `Tu n’as pas assez pour miser contre ${vs}. ${p.tour === 'river' ? 'Montre tes cartes gratuitement si tout le monde fait pareil.' : 'Prends la prochaine carte gratuitement si tout le monde fait pareil.'}`;
     case 'tirage': return `Tu n’as encore rien de solide, mais beaucoup de cartes peuvent te sauver et le [[prix]] est bon. ${priceTxt} : il faut gagner ${pc(prix)} du temps, tu en es à ${pc(eq)}.`;
-    case 'rentable': return `${priceTxt} : il suffit de gagner ${pc(prix)} du temps, et tu en es à ${pc(eq)}. Sur la durée, payer rapporte. Relancer serait trop optimiste.`;
-    case 'trop-cher': return `${priceTxt} : il faudrait gagner ${pc(prix)} du temps avec une petite marge, et tu en es à ${pc(eq)}. Ce que tu as déjà mis n’est plus à toi : ne paie pas pour le récupérer.`;
+    case 'implicite': return `${priceTxt}. C’est un peu cher pour tes ${pc(eq)} de chances, mais si ta carte arrive, l’autre remettra des jetons. Ce gain à venir rend l’appel correct.`;
+    case 'attraper-bluff': return `Ta main est modeste, mais ${d.miseur} mise souvent sans rien. ${priceTxt} : il suffit de gagner ${pc(prix)} du temps, et tu en es à ${pc(eq)}.`;
+    case 'rentable': return `${priceTxt} : il suffit de gagner ${pc(prix)} du temps, et tu en es à ${pc(eq)}. Sur la durée, payer rapporte.${d.droits.peutRelancer ? ' Relancer serait trop optimiste.' : ''}`;
+    case 'trop-cher': return `${priceTxt} : il faudrait gagner ${pc(prix)} du temps avec une petite marge, et tu en es à ${pc(eq)}. ${d.position ? '' : 'En plus, tu parles avant les autres, ce qui rend la suite difficile. '}Ce que tu as déjà mis n’est plus à toi : ne paie pas pour le récupérer.`;
     default: return '';
   }
 }
 
 function autres(d) {
   const l = [];
-  if (d.type !== 'coucher' && !d.droits.gratuit) l.push(['Te coucher', d.eq > d.prix + 0.1 ? 'Tu abandonnerais un pot que tu as de bonnes chances de gagner.' : 'Pas honteux : la décision est assez proche.']);
+  if (d.type !== 'coucher' && !d.droits.gratuit) l.push(['Te coucher', d.eq > d.prix + 0.1 ? 'Tu abandonnerais un pot que tu as de bonnes chances de gagner.' : 'Ça se défend aussi, la décision est assez proche.']);
   if (d.type !== 'suivre' && !d.droits.gratuit) {
-    l.push([`Suivre ${nb(d.aPayer)}`, d.type === 'relancer' ? 'Possible, mais tu laisses les autres continuer à bas prix.' : d.eq < d.prix ? 'Tu perdrais des jetons sur la durée, même si ça passe parfois.' : 'Le prix seul le permettrait, mais tu devras sans doute payer encore plus aux tours suivants.']);
+    l.push([`Suivre ${nb(d.aPayer)}`, d.type === 'relancer' ? (['bloqueur', 'ouvrir'].includes(d.raison) ? 'Payer seulement te laisse sans l’initiative, avec une main difficile à jouer.' : 'Possible, mais tu laisses les autres continuer à bas prix.') : d.eq < d.prix ? 'Tu perdrais des jetons sur la durée, même si ça passe parfois.' : 'Le prix seul le permettrait, mais tu devras sans doute payer encore plus aux tours suivants.']);
   }
   if (d.type !== 'parole' && d.droits.gratuit) l.push(['Parole', 'Sans risque, mais tu laisses les autres continuer gratuitement.']);
   if (d.type !== 'relancer' && d.droits.peutRelancer) {
-    l.push([d.droits.gratuit && d.tour !== 'preflop' ? 'Miser' : 'Relancer', 'Ce serait un [[bluff]] ou presque : ça ne marche que si tout le monde se couche.'].map((t, i) => (i && ['rentable', 'moyenne', 'defendre', 'entrer', 'cher-oui'].includes(d.raison) ? 'Seules les mains meilleures que la tienne resteraient.' : t)));
+    l.push([d.droits.gratuit && d.tour !== 'preflop' ? 'Miser' : 'Relancer', 'Ce serait un [[bluff]] ou presque : ça ne marche que si tout le monde se couche.'].map((t, i) => (i && ['rentable', 'moyenne', 'defendre', 'defendre-grosse', 'cher-oui', 'attraper-bluff'].includes(d.raison) ? 'Seules les mains meilleures que la tienne resteraient.' : t)));
   }
   return l;
 }
 
 export function conseiller(p, i, hasard = Math.random, essais = 3000) {
   const j = p.joueurs[i];
-  const d = decider(p, i, undefined, hasard, essais);
+  const d = deciderPro(p, i, hasard, essais);
   const pre = p.tour === 'preflop';
   const serre = !pre && d.aPayer > 0 && Math.abs(d.eq - d.prix) < 0.06;
   return {
@@ -208,6 +222,7 @@ export function conseiller(p, i, hasard = Math.random, essais = 3000) {
     tirage: phraseTirages(d.tirages, p.tour),
     dangers: phrasesDangers(j.cartes, p.tableau),
     autres: autres(d),
+    technique: TECHNIQUES[TECHNIQUE_DE[d.raison]],
     frequence: surCombien(d.eq),
   };
 }
