@@ -70,7 +70,27 @@ export class Salle {
   // Une installation à la fois : deux appels rapprochés sculpteraient deux fois la même personne.
   installer(noms) { return (this.chantier = (this.chantier ?? Promise.resolve()).catch(() => {}).then(() => this.asseoir(noms))); }
 
+  // La table du croupier prend la salle à la place de la table à plusieurs.
+  inviter() {
+    return (this.chantier = (this.chantier ?? Promise.resolve()).catch(() => {}).then(async () => {
+      if (this.jeu) return;
+      const { Duel } = await import('./duel.js');
+      this.agenda = [];
+      for (const p of this.gens.values()) this.scene.remove(p.groupe);
+      for (const s of this.sieges) for (const c of s.cartes) this.scene.remove(c);
+      this.sieges = []; this.derniere = null; this.boutonPose = false;
+      this.scene.remove(this.bouton);
+      if (this.table) this.scene.remove(this.table);
+      for (const c of this.tableau) { c.visible = false; c.pose = false; }
+      this.jetons.vider();
+      this.jeu = await new Duel(this).installer();
+      this.forme = null;
+      this.cadrer();
+    }));
+  }
+
   async asseoir(noms) {
+    if (this.jeu) { this.jeu.partir(); this.jeu = null; this.scene.add(this.bouton); }
     this.agenda = [];
     for (const nom of noms) {
       if (!this.gens.has(nom)) {
@@ -98,10 +118,11 @@ export class Salle {
   // Place la table, les chaises et la caméra pour que tout tienne, quelle que soit la fenêtre.
   cadrer() {
     const l = this.zone.clientWidth, h = this.zone.clientHeight;
-    if (!l || !h || !this.sieges.length) return;
+    if (!l || !h || !(this.sieges.length || this.jeu)) return;
     this.rendu.setPixelRatio(this.densite);
     this.rendu.setSize(l, h, false);
     const forme = l / h > 0.95 ? 'large' : 'haut';
+    if (this.jeu) { this.viser(this.jeu.disposer(forme), rad(forme === 'large' ? 31 : 46), forme); return; }
     const cle = `${forme}${this.sieges.length}`;
     if (cle !== this.forme) {
       this.forme = cle;
@@ -134,12 +155,16 @@ export class Salle {
       if (this.derniere) { this.numero = -1; this.maj(...this.derniere); }
     }
 
-    /* Caméra : on recule jusqu'à ce que les têtes et les cartes du joueur tiennent dans le cadre. */
-    const reserve = Number(getComputedStyle(this.zone).getPropertyValue('--reserve')) || 150;
-    const bas = -1 + (2 * reserve) / h, haut = 1 - (2 * (h < 420 ? 48 : forme === 'large' ? 66 : 74)) / h;
     const points = [V(-0.2, 0, this.b + 0.05), V(0.2, 0, this.b + 0.05)];
     for (const s of this.sieges.slice(1)) { const g = s.perso.groupe.position; const c = V(-s.dedans.z, 0, s.dedans.x); points.push(g.clone().setY(s.nom === 'Inès' ? 0.92 : 0.8), g.clone().addScaledVector(c, 0.12).setY(0.5), g.clone().addScaledVector(c, -0.12).setY(0.5)); }
-    const pente = rad(forme === 'large' ? 28 : 44);
+    this.viser(points, rad(forme === 'large' ? 28 : 44), forme);
+  }
+
+  // Recule la caméra jusqu'à ce que tous les points tiennent dans le cadre, au-dessus des boutons.
+  viser(points, pente, forme) {
+    const l = this.zone.clientWidth, h = this.zone.clientHeight;
+    const reserve = Number(getComputedStyle(this.zone).getPropertyValue('--reserve')) || 150;
+    const bas = -1 + (2 * reserve) / h, haut = 1 - (2 * (h < 420 ? 48 : forme === 'large' ? 66 : 74)) / h;
     const axe = V(0, Math.sin(pente), Math.cos(pente));
     this.camera.aspect = l / h;
     const cible = V(0, 0.2, -0.2);
@@ -172,6 +197,7 @@ export class Salle {
   incline(pos, angle, taille, roulis = 0) { return { pos: pos.clone().setY((Math.sin(angle) * taille * FORMAT) / 2 + 0.005), rot: new THREE.Euler(-Math.PI / 2 + angle, 0, roulis, 'YXZ'), taille }; }
 
   maj(p, titre) {
+    if (this.jeu) return;
     this.derniere = [p, titre];
     if (!this.sieges.length || !this.forme || this.sieges.length !== p.joueurs.length) return;
     const neuve = p.numero !== this.numero;
@@ -278,7 +304,7 @@ export class Salle {
     this.vedette = { i, t: this.temps + 1.4 };
   }
 
-  changerLettres() { oublierFaces(); for (const c of [...this.tableau, ...this.sieges.flatMap((s) => s.cartes)]) { const v = c.valeur; c.valeur = undefined; c.montrer(v ?? null); } }
+  changerLettres() { oublierFaces(); for (const c of [...this.tableau, ...this.sieges.flatMap((s) => s.cartes), ...(this.jeu?.cartes ?? [])]) { const v = c.valeur; c.valeur = undefined; c.montrer(v ?? null); } }
 
   /* ---------- Chaque image ---------- */
 
@@ -297,6 +323,7 @@ export class Salle {
     const dus = this.agenda.filter((a) => a.t <= this.temps);
     if (dus.length) { this.agenda = this.agenda.filter((a) => a.t > this.temps); for (const a of dus) a.faire(); }
 
+    this.jeu?.animer(dt);
     const vedette = this.vedette && this.vedette.t > this.temps ? this.vedette.i : this.actif;
     this.sieges.forEach((s, i) => {
       if (!s.perso) return;
@@ -310,23 +337,26 @@ export class Salle {
     for (const c of this.tableau) c.animer(dt);
     for (const s of this.sieges) for (const c of s.cartes) c.animer(dt);
     this.jetons.animer(dt);
-    if (this.butBouton) this.bouton.position.lerp(this.butBouton, 1 - Math.exp(-6 * dt));
+    if (this.butBouton && !this.jeu) this.bouton.position.lerp(this.butBouton, 1 - Math.exp(-6 * dt));
 
     const m = this.souris, k = calme.matches ? 0 : 1;
     m.cx += (m.x - m.cx) * 0.04; m.cy += (m.y - m.cy) * 0.04;
     this.camera.position.copy(this.vue.pos).add(V(m.cx * 0.16 * k, -m.cy * 0.07 * k, 0));
     this.camera.lookAt(this.vue.cible);
     this.rendu.render(this.scene, this.camera);
-    this.placerEtiquettes();
+    if (this.jeu) this.jeu.placerEtiquettes(); else if (this.sieges.length) this.placerEtiquettes();
+  }
+
+  // Position à l'écran d'une étiquette accrochée au point v.
+  lieu(d, v, centre) {
+    const l = this.zone.clientWidth, h = this.zone.clientHeight;
+    const q = v.project(this.camera), w = d.offsetWidth;
+    const x = ((q.x + 1) / 2) * l - (centre ? w / 2 : 0);
+    return { d, w, h: d.offsetHeight, x: Math.max(4, Math.min(l - w - 4, x)), y: ((1 - q.y) / 2) * h };
   }
 
   placerEtiquettes() {
-    const l = this.zone.clientWidth, h = this.zone.clientHeight;
-    const lieu = (d, v, centre) => {
-      const q = v.project(this.camera), w = d.offsetWidth;
-      const x = ((q.x + 1) / 2) * l - (centre ? w / 2 : 0);
-      return { d, w, h: d.offsetHeight, x: Math.max(4, Math.min(l - w - 4, x)), y: ((1 - q.y) / 2) * h };
-    };
+    const lieu = (...a) => this.lieu(...a);
     const noms = this.sieges.slice(1).map((s, k) => {
       const e = lieu(this.divs[k], s.perso.groupe.position.clone().setY(s.nom === 'Inès' ? 0.9 : s.nom === 'Lucie' ? 0.76 : 0.71), true);
       e.y -= e.h;
@@ -341,7 +371,6 @@ export class Salle {
     pot.y -= pot.h;
     const moi = lieu(this.divs.at(-1), V(0.225, 0.03, this.b - 0.13), false);
     moi.y -= moi.h / 2;
-    for (const e of [...noms, moi, ...(this.finVue ? [] : [pot])]) e.d.style.transform = `translate(${e.x.toFixed(1)}px, ${e.y.toFixed(1)}px)`;
-    if (this.finVue) this.divs.at(-2).style.transform = '';
+    for (const e of [...noms, moi, pot]) e.d.style.transform = `translate(${e.x.toFixed(1)}px, ${e.y.toFixed(1)}px)`;
   }
 }

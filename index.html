@@ -49,20 +49,25 @@
 
 <dialog id="accueil" class="accueil" aria-labelledby="titre-accueil">
   <h2 id="titre-accueil">Apprends le poker en jouant</h2>
-  <p>Tu reçois deux cartes que toi seul vois. Cinq autres arrivent au milieu, pour tout le monde. Avec ces sept cartes, chacun fait sa meilleure main de cinq.</p>
-  <p>Tu gagnes de deux façons : avoir la meilleure main à la fin, ou faire abandonner tous les autres avant.</p>
-  <p>Avec l’aide, un coach te dit quoi faire à chaque tour et pourquoi. Les jetons sont faux : tu ne peux rien perdre.</p>
+  <p>Tu reçois deux cartes. Cinq autres arrivent au milieu, pour tout le monde. Avec ces sept cartes, chacun fait sa meilleure main de cinq.</p>
+  <p>Commence seul contre le croupier : une seule décision par main, suivre ou abandonner. Quand tu connais les combinaisons, passe à la table à plusieurs, avec les relances et le bluff.</p>
+  <p>Un coach te dit quoi faire et pourquoi. Les jetons sont faux : tu ne peux rien perdre.</p>
   <div class="choix">
-    <button type="button" class="principal" data-debut="aide">Jouer avec l’aide</button>
+    <button type="button" class="principal" data-debut="croupier">Jouer contre le croupier</button>
+    <button type="button" data-debut="table">Jouer à plusieurs</button>
     <button type="button" data-debut="regles">Lire les règles d’abord</button>
-    <button type="button" data-debut="seul">Jouer sans aide</button>
   </div>
 </dialog>
 
 <dialog id="reglages" class="reglages" aria-labelledby="titre-reglages">
   <h2 id="titre-reglages">Réglages</h2>
   <form method="dialog">
-    <fieldset><legend>Adversaires</legend>
+    <fieldset><legend>Jeu</legend>
+      <label><input type="radio" name="jeu" value="croupier"> Seul contre le croupier</label>
+      <label><input type="radio" name="jeu" value="table"> À plusieurs</label>
+      <p>Tu gardes tes jetons en changeant de table.</p>
+    </fieldset>
+    <fieldset><legend>Adversaires, à plusieurs</legend>
       <label><input type="radio" name="adversaires" value="1"> 1</label>
       <label><input type="radio" name="adversaires" value="3"> 3</label>
       <label><input type="radio" name="adversaires" value="5"> 5</label>
@@ -73,7 +78,7 @@
       <label><input type="radio" name="vue" value="simple"> Simple</label>
       <p>Choisis « Simple » si ton appareil rame ou chauffe.</p>
     </fieldset>
-    <fieldset><legend>Vitesse des adversaires</legend>
+    <fieldset><legend>Vitesse du jeu</legend>
       <label><input type="radio" name="vitesse" value="lent"> Lente</label>
       <label><input type="radio" name="vitesse" value="normal"> Normale</label>
       <label><input type="radio" name="vitesse" value="rapide"> Rapide</label>

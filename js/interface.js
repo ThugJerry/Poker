@@ -4,6 +4,7 @@ import { conseiller, LEXIQUE, nb, NOMS_TOURS } from './coach.js';
 import { decider } from './decision.js';
 import { Fiches } from './fiches.js';
 import { installerGuide } from './guide.js';
+import { creerJeuCroupier } from './jeu-croupier.js';
 import { cinqMeilleures, decrire, pourquoiBat } from './mains.js';
 import { Partie } from './partie.js';
 
@@ -12,11 +13,12 @@ const DEPART = 1000;
 const DELAIS = { lent: 1700, normal: 950, rapide: 350 };
 const CLE = 'tapis-poker';
 
-const memoire = { aide: true, adversaires: 3, vitesse: 'normal', lettres: 'fr', vue: '3d', jetons: DEPART, vu: false };
+const memoire = { jeu: 'croupier', ante: 10, aide: true, adversaires: 3, vitesse: 'normal', lettres: 'fr', vue: '3d', jetons: DEPART, vu: false };
 try { Object.assign(memoire, JSON.parse(localStorage.getItem(CLE) ?? '{}')); } catch { /* navigation privée : on joue sans mémoire */ }
 const retenir = () => { try { localStorage.setItem(CLE, JSON.stringify(memoire)); } catch { /* idem */ } };
 
-let p;                 // partie en cours
+let p;                 // partie en cours, à la table à plusieurs
+let commencee = false; // une partie est lancée, à l'une ou l'autre table
 let session = 0;       // change quand on recommence : arrête l'ancienne boucle
 let repondre = null;   // termine l'attente d'un clic du joueur
 let avis = null;       // conseil du coach pour la décision en cours
@@ -41,12 +43,20 @@ async function pause(ms) {
 const attendreClic = () => new Promise((r) => { repondre = r; });
 function envoyer(valeur) { const r = repondre; repondre = null; r?.(valeur); }
 
+const croupier = creerJeuCroupier({ $, memoire, retenir, pause, attendreClic, envoyer, annoncer, vue3d: () => (memoire.vue === '3d' ? salle : null) });
+const poserCroupier = croupier.afficher;
+croupier.afficher = () => { $('coach').innerHTML = avecLexique(poserCroupier()); $('journal').innerHTML = croupier.journal(); };
+const seul = () => memoire.jeu === 'croupier';
+
 /* ---------- Déroulement ---------- */
 
 function nouvellePartie(jetons = DEPART) {
   session++;
   memoire.jetons = jetons;
   retenir();
+  commencee = true;
+  document.body.classList.toggle('seul', seul());
+  if (seul()) { croupier.nouveau(); envoyer(null); lancer(session); return; }
   p = new Partie([
     { nom: 'Toi', jetons },
     ...ADVERSAIRES.slice(0, memoire.adversaires).map((a) => ({ nom: a.nom, jetons: DEPART, style: a.style, conseil: a.conseil, profil: a.profil })),
@@ -58,7 +68,9 @@ function nouvellePartie(jetons = DEPART) {
 
 async function lancer(moi) {
   await ouvrirSalle();
-  if (moi === session) boucle(moi);
+  if (moi !== session) return;
+  if (seul()) croupier.boucle(() => moi === session);
+  else boucle(moi);
 }
 
 // Charge three.js et la salle à la demande. En cas d'échec, le jeu continue avec l'affichage simple.
@@ -72,6 +84,7 @@ async function ouvrirSalle() {
       const { Salle } = await import('./salle/salle.js');
       salle ??= new Salle(zone);
     }
+    if (seul()) { await salle.inviter(); zone.classList.add('pret'); return; }
     if (!p) return;
     await salle.installer(p.joueurs.slice(1).map((j) => j.nom));
     zone.classList.add('pret');
@@ -237,6 +250,7 @@ function parole(j) {
 }
 
 function afficher() {
+  if (seul()) { croupier.afficher(); return; }
   const r = p.finie ? p.resultat : null;
   const gagnants = new Set(r ? r.pots.flatMap((x) => x.gagnants) : []);
   const fortes = new Set();
@@ -338,6 +352,7 @@ function balance(a) {
 }
 
 function afficherCoach() {
+  if (seul()) { croupier.afficher(); return; }
   const zone = $('coach');
   let h;
   if (etat === 'fin') {
@@ -392,6 +407,8 @@ $('commandes').addEventListener('click', (e) => {
   const b = e.target.closest('button');
   if (!b) return;
   const d = b.dataset;
+  if ('pourquoi' in d) { $('coach').scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }); return; }
+  if (seul()) { if (croupier.clic(d)) croupier.afficher(); return; }
   if (d.agir) envoyer({ type: d.agir, montant: d.agir === 'relancer' ? montantChoisi : 0 });
   else if (d.montant) {
     const x = p.droits(0);
@@ -400,11 +417,12 @@ $('commandes').addEventListener('click', (e) => {
     else majMontant(p.miseMax + Number(d.montant) * (x.pot + x.aPayer));
   } else if ('suite' in d) { window.scrollTo({ top: 0 }); envoyer(true); }
   else if ('fin' in d) { accelere = true; afficherCommandes(); }
-  else if ('pourquoi' in d) $('coach').scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
 });
 $('commandes').addEventListener('input', (e) => { if (e.target.id === 'montant') majMontant(Number(e.target.value)); });
 
 $('carnet').addEventListener('click', (e) => {
+  const jeu = e.target.closest('[data-jeu]')?.dataset.jeu;
+  if (jeu) { changerJeu(jeu); return; }
   const mot = e.target.closest('[data-mot]')?.dataset.mot;
   if (!mot) return;
   const [titre, texte] = LEXIQUE[mot];
@@ -417,43 +435,53 @@ function reglerAide(oui) {
   memoire.aide = oui;
   $('aide').checked = oui;
   retenir();
+  if (seul()) { croupier.aide(oui); if (commencee) croupier.afficher(); return; }
   avis = oui && etat === 'decision' ? conseiller(p, 0) : null;
   if (p) { afficherCommandes(); afficherCoach(); }
 }
 $('aide').addEventListener('change', (e) => reglerAide(e.target.checked));
 
-const ouvrirGuide = installerGuide(() => { if (!p) nouvellePartie(memoire.jetons || DEPART); });
+// Changer de table garde les jetons : la main en cours s'arrête là.
+function changerJeu(jeu) {
+  if (jeu === memoire.jeu && commencee) return;
+  memoire.jeu = jeu;
+  $('salle').classList.remove('pret');
+  nouvellePartie(memoire.jetons >= 15 ? memoire.jetons : DEPART);
+}
+
+const ouvrirGuide = installerGuide(() => { if (!commencee) nouvellePartie(memoire.jetons || DEPART); });
 document.querySelector('.barre nav').addEventListener('click', (e) => {
   const c = e.target.closest('[data-ouvre]')?.dataset.ouvre;
-  if (c) ouvrirGuide(c);
+  if (c) ouvrirGuide(c === 'but' && seul() ? 'croupier' : c);
 });
 
 $('ouvrir-reglages').addEventListener('click', () => {
-  for (const n of ['adversaires', 'vitesse', 'lettres', 'vue']) document.querySelector(`[name=${n}][value="${memoire[n]}"]`).checked = true;
+  for (const n of ['jeu', 'adversaires', 'vitesse', 'lettres', 'vue']) document.querySelector(`[name=${n}][value="${memoire[n]}"]`).checked = true;
   $('reglages').showModal();
 });
 $('reglages').addEventListener('change', (e) => {
   const { name, value } = e.target;
+  if (name === 'jeu') { changerJeu(value); return; }
   memoire[name] = name === 'adversaires' ? Number(value) : value;
   retenir();
   if (name === 'lettres') { choisirLettres(value); salle?.changerLettres(); afficher(); }
   if (name === 'vue') ouvrirSalle().then(afficher);
-  if (name === 'adversaires') nouvellePartie();
+  if (name === 'adversaires') { if (seul()) memoire.jeu = 'table'; nouvellePartie(); document.querySelector('[name=jeu][value=table]').checked = true; }
 });
 $('recommencer').addEventListener('click', () => { $('reglages').close(); nouvellePartie(); });
 
 $('accueil').addEventListener('click', (e) => {
   const c = e.target.closest('[data-debut]')?.dataset.debut;
   if (!c) return;
-  if (c === 'seul') { memoire.aide = false; $('aide').checked = false; }
+  if (c === 'table' || c === 'croupier') memoire.jeu = c;
   $('accueil').close();
-  if (c === 'regles') ouvrirGuide('but');
+  if (c === 'regles') ouvrirGuide('croupier');
 });
 $('accueil').addEventListener('close', () => {
   memoire.vu = true;
   retenir();
   // Le guide s'ouvre juste après la fermeture si on l'a choisi ; il lancera la partie en se fermant.
-  setTimeout(() => { if (!p && !$('guide').open) nouvellePartie(memoire.jetons || DEPART); });
+  setTimeout(() => { if (!commencee && !$('guide').open) nouvellePartie(memoire.jetons || DEPART); });
 });
 
 choisirLettres(memoire.lettres);
@@ -461,4 +489,4 @@ ouvrirSalle();
 if (memoire.vu) nouvellePartie(memoire.jetons || DEPART);
 else $('accueil').showModal();
 
-if (location.hash === '#essai') window.essai = { get p() { return p; }, get salle() { return salle; } };
+if (location.hash === '#essai') window.essai = { get p() { return p; }, get salle() { return salle; }, croupier };

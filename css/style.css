@@ -174,6 +174,34 @@ dialog h2 { font: 700 28px/1.15 var(--index); }
 .definition { border: 0; margin: auto auto 24px; max-width: min(460px, calc(100vw - 24px)); padding: 18px 22px; border-radius: 10px; background: var(--encre); color: #fff; box-shadow: 0 8px 30px #0008; }
 .definition strong { display: block; font: 700 19px/1.3 var(--index); }
 
+/* Seul contre le croupier */
+.miser { display: flex; align-items: center; justify-content: center; gap: 14px; }
+.pile { display: flex; gap: 10px; }
+.jeton { width: 54px; height: 54px; border-radius: 50%; font-weight: 700; font-size: 17px; color: var(--c2); background: radial-gradient(circle, var(--c1) 0 52%, var(--c2) 53% 57%, #0000 58%), repeating-conic-gradient(var(--c2) 0 22deg, var(--c1) 22deg 45deg); box-shadow: 0 2px 4px #0008; transition: transform .12s; }
+.jeton:not(:disabled):hover { transform: translateY(-3px); }
+.jeton:disabled { opacity: .35; }
+.jeton.v5 { --c1: #ece7d8; --c2: #2f6d55; } .jeton.v10 { --c1: #d8952b; --c2: #2a1a05; } .jeton.v25 { --c1: #b3202c; --c2: #fff; } .jeton.v50 { --c1: #5b3a7e; --c2: #fff; } .jeton.v100 { --c1: #1f4f8f; --c2: #fff; }
+.effacer { padding: 10px 14px; border-radius: 6px; font-weight: 600; background: var(--feutre-ombre); }
+.effacer:disabled, .boutons button:disabled { opacity: .5; }
+.bareme { margin-top: 14px; border-collapse: collapse; width: 100%; max-width: 420px; font-variant-numeric: tabular-nums; }
+.bareme caption { text-align: left; font-weight: 700; padding-bottom: 4px; }
+.bareme td { padding: 5px 8px; border-top: 1px solid var(--filet); }
+.bareme td:last-child { text-align: right; font-weight: 600; }
+.bareme .paye { background: var(--jeton); }
+#coach .temps { padding-left: 20px; display: grid; gap: 4px; }
+#coach .temps li { border: 0; padding: 0 0 0 4px; }
+.duels { display: grid; gap: 6px; margin-top: 6px; }
+.duel { display: grid; grid-template-columns: 92px 1fr 52px; gap: 10px; align-items: center; font-variant-numeric: tabular-nums; }
+.duel i { height: 16px; border-radius: 3px; background: var(--rouge); opacity: .55; }
+.duel i.plus { background: var(--feutre); }
+.duel.mieux i { opacity: 1; }
+.duel.mieux span { font-weight: 700; }
+.duel b { text-align: right; }
+.enjeu { background: #17110de0; border-radius: 6px; padding: 2px 9px; font-weight: 700; font-size: 15px; font-variant-numeric: tabular-nums; }
+.etiquette:empty { display: none; }
+.etiquette.croupier3d { justify-items: start; }
+.etiquette.croupier3d .dit { order: 1; font-size: 15px; }
+
 /* Salle en 3D : la scène remplit la zone de jeu, les boutons passent par-dessus. */
 .salle { display: none; }
 .table.en3d { background: #120c09; padding: 0; justify-content: flex-end; min-height: calc(100dvh - 58px); }
@@ -199,7 +227,7 @@ dialog h2 { font: 700 28px/1.15 var(--index); }
 .moi3d { justify-items: start; }
 .moi3d .dit { order: 0; }
 .pot3d { background: #17110de0; border-radius: 6px; padding: 4px 14px; font-weight: 700; font-size: 17px; font-variant-numeric: tabular-nums; }
-.etiquette.titre3d { left: 50%; top: 14px; translate: -50% 0; font-size: 20px; background: var(--jeton); color: var(--encre); }
+.etiquette.titre3d { font-size: 18px; font-weight: 700; border-radius: 6px; padding: 4px 14px; background: var(--jeton); color: var(--encre); white-space: nowrap; }
 .technique { border: 2px solid var(--feutre); border-radius: 8px; padding: 14px 16px; background: #fff; }
 .technique p + p { margin-top: 6px; }
 .repere { color: var(--encre-douce); font-size: 15px; }
@@ -227,12 +255,21 @@ dialog h2 { font: 700 28px/1.15 var(--index); }
   .en3d .salle { --reserve: 208; }
   .en3d .salle::after { content: none; }
   .en3d .commandes { padding: 10px 12px calc(10px + env(safe-area-inset-bottom)); margin: 0; width: 100%; }
+  .seul .en3d .commandes { min-height: calc(132px + env(safe-area-inset-bottom)); }
   .plaque { font-size: 12px; padding: 2px 6px; }
   .plaque span { margin-left: 1px; }
   .etiquette:not(.moi3d) .plaque b, .etiquette:not(.moi3d) .plaque span { display: block; line-height: 1.25; }
   .dit { font-size: 12px; padding: 1px 6px; }
   .moi3d .plaque { font-size: 14px; }
   .pot3d { font-size: 15px; padding: 3px 12px; }
+  .miser { gap: 8px; justify-content: space-between; }
+  .pile { gap: 7px; }
+  .jeton { width: 48px; height: 48px; font-size: 15px; }
+  .effacer { background: var(--feutre); padding: 10px; font-size: 14px; }
+  .enjeu { font-size: 13px; }
+  .etiquette.titre3d { font-size: 15px; padding: 2px 12px; }
+  .etiquette.croupier3d { justify-items: start; text-align: left; }
+  .etiquette.croupier3d .dit { font-size: 13px; }
   .commandes { position: sticky; bottom: 0; background: var(--feutre-ombre); margin: 0 -10px; width: calc(100% + 20px); padding: 10px 12px calc(10px + env(safe-area-inset-bottom)); min-height: 0; z-index: 2; }
   .boutons { gap: 7px; }
   .boutons button { font-size: 16px; padding: 8px 4px; }
@@ -270,6 +307,9 @@ dialog h2 { font: 700 28px/1.15 var(--index); }
   .en3d .commandes { position: absolute; inset: 0 0 0 auto; width: 270px; margin: 0; padding: 10px 12px; display: flex; flex-direction: column; justify-content: flex-end; background: none; }
   .en3d .boutons { flex-direction: column; display: flex; }
   .en3d .boutons button { flex: none; padding: 6px 4px; }
+  .en3d .miser { flex-wrap: wrap; }
+  .en3d .etiquette.titre3d { font-size: 13px; padding: 1px 10px; }
+  .en3d .jeton { width: 42px; height: 42px; }
   .en3d .rapides button { font-size: 13px; padding: 7px 2px; }
   .en3d .plaque, .en3d .dit { font-size: 11px; }
   .en3d .etiquette:not(.moi3d) .plaque b, .en3d .etiquette:not(.moi3d) .plaque span { display: inline; }

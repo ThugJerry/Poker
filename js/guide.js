@@ -1,6 +1,7 @@
 import { lire, NOMS_RANGS } from './cartes.js';
 import { LEXIQUE } from './coach.js';
 import { centileType } from './depart.js';
+import { BAREME } from './croupier.js';
 import { dessinerCarte, lettre } from './cartes-dessin.js';
 import { TECHNIQUES } from './techniques.js';
 
@@ -31,6 +32,20 @@ function grille() {
 }
 
 const CHAPITRES = {
+  croupier: ['Seul contre le croupier', () => `
+    <p>C’est le « Casino Hold’em », le poker des tables avec croupier en direct. Tu ne joues pas contre d’autres joueurs : il n’y a ni relance ni bluff.</p>
+    <h4>Une main</h4>
+    <ol class="suite"><li>Tu poses une mise de départ, l’ante.</li><li>Le croupier donne deux cartes à chacun, les siennes cachées, puis trois cartes au milieu.</li><li>Tu choisis : abandonner et perdre ton ante, ou suivre en payant deux fois l’ante.</li><li>Deux dernières cartes arrivent au milieu et le croupier montre son jeu. La meilleure main de cinq cartes gagne.</li></ol>
+    <h4>Le croupier ne joue pas toujours</h4>
+    <p>Il lui faut au moins une paire de 4. Sinon, ton ante est payée et ta mise pour suivre t’est rendue, même si tu n’as rien.</p>
+    <h4>Ce que tu gagnes</h4>
+    <ul><li>Tu bats le croupier : ta mise pour suivre rapporte autant, et l’ante paie selon ta main.</li><li>Égalité : tu récupères tout.</li><li>Il te bat : tu perds l’ante et ta mise pour suivre.</li></ul>
+    <table class="bareme"><caption>Ce que paie l’ante</caption>${BAREME.map(([nom, x]) => `<tr><td>${nom}</td><td>${x} pour 1</td></tr>`).join('')}</table>
+    <h4>Quand suivre</h4>
+    <p>Plus souvent qu’on ne croit : environ 8 mains sur 10. Abandonner coûte toujours une ante. Suivre n’est une erreur que si la main perd encore plus que ça en moyenne.</p>
+    <ul><li>Une paire avec une de tes cartes, ou mieux : tu suis.</li><li>Il te manque une carte pour une couleur ou une suite : tu suis.</li><li>Un Valet, une Dame, un Roi ou un As : tu suis presque toujours, même sans combinaison.</li><li>Rien de tout ça, tes deux cartes à 10 ou moins : tu abandonnes environ 2 fois sur 3.</li></ul>
+    <h4>La maison gagne à la longue</h4>
+    <p>Même en jouant parfaitement, tu perds environ 2 jetons pour 100 jetons d’ante. C’est vrai aussi, avec de l’argent, sur les sites et dans les casinos. Ici, tu apprends les combinaisons et les probabilités sans rien risquer.</p>`],
   but: ['Le but du jeu', () => `
     <p>Le poker se joue par mains. À chaque main, les joueurs mettent des jetons au milieu : c’est le pot. Un seul joueur le ramasse, sauf égalité.</p>
     <p>Chacun reçoit deux cartes cachées. Cinq cartes communes arrivent ensuite au milieu, face visible. Ta main est la meilleure combinaison de cinq cartes parmi tes deux cartes et les cinq du milieu.</p>

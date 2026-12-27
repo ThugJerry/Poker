@@ -44,7 +44,7 @@ export function face(c) {
   return faces.get(c);
 }
 let dos;
-function textureDos() {
+export function textureDos() {
   return (dos ??= texture(320, 448, (g, l, h) => {
     g.fillStyle = '#fffefa'; g.fillRect(0, 0, l, h);
     g.fillStyle = '#a3262f'; g.beginPath(); g.roundRect(20, 20, l - 40, h - 40, 14); g.fill(); g.clip();

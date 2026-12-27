@@ -19,6 +19,13 @@ Articles lus le 27 décembre 2026. Le coach s'en sert comme points de départ ; 
 - **Taille des mises au flop** : un tiers du pot pour les écoles récentes, 50 à 60 % pour l'article de PokerNews de 2016. Le coach mise un tiers sans main faite, la moitié ou plus avec une bonne main.
 - Plusieurs de ces sites vendent des formations ou touchent une commission des salles de poker. Leurs chiffres sont à prendre comme des ordres de grandeur.
 
+## Contre le croupier (Casino Hold'em)
+
+- [Wikipedia, Casino hold 'em](https://en.wikipedia.org/wiki/Casino_hold_%27em) : déroulement, barème de l'ante, avantage de la maison (2,16 %), environ 82 % des mains à suivre.
+- [Pagat, Casino Hold'em](https://www.pagat.com/banking/holdem.html) : même déroulement, croupier qualifié à partir d'une paire de 4.
+
+Vérifié ici avec `outils/avantage-maison.js`, sur 35 000 donnes et un joueur parfait : la maison garde 2,7 % de l'ante (± 1,1), et 81,7 % des mains sont à suivre. Le même calcul donne les repères du coach. Sans paire ni tirage, avec un Valet ou mieux, on suit environ 19 fois sur 20 ; avec deux cartes à 10 ou moins, on abandonne environ 2 fois sur 3.
+
 ## three.js
 
 Affichage 3D : [three.js](https://threejs.org), licence MIT (`js/vendor/LICENSE`). La salle, la table et les personnages sont faits dans le code de ce dépôt.

@@ -57,6 +57,18 @@ const COIFFURES = {
       return creuser(d, visage(x, y, z, 0.004), 0.012);
     };
   })(),
+  queue(x0, y, z) {
+    const x = Math.abs(x0);
+    let d = oeuf(x, y, z, 0, 0.033, -0.014, 0.092, 0.1, 0.103);
+    // Raie sur le côté, mèches ramenées en arrière ; le bord sur le front reste net.
+    const raie = x0 + 0.03;
+    d += 0.0016 * Math.sin(Math.atan2(raie, y + 0.06) * 30 + z * 24) + 0.003 * Math.exp(-raie * raie * 9000) * (y > 0.08 ? 1 : 0);
+    d = couper(d, (0.074 - 0.62 * Math.max(0, 0.078 - z) - 5 * raie * raie - y) * 0.75);
+    d = fondre(d, boule(x0, y, z, 0.01, -0.012, -0.118, 0.03), 0.02);
+    d = fondre(d, boudin(x0, y, z, 0.02, -0.03, -0.12, 0.085, -0.09, -0.075, 0.03, 0.032), 0.02);
+    d = fondre(d, boudin(x0, y, z, 0.085, -0.09, -0.075, 0.103, -0.15, 0.012, 0.032, 0.027), 0.02);
+    return fondre(d, boudin(x0, y, z, 0.103, -0.15, 0.012, 0.094, -0.235, 0.05, 0.027, 0.008), 0.02) + 0.0014 * Math.sin(x0 * 330 + z * 260 + y * 60) * (y < -0.02 ? 1 : 0);
+  },
   couronne(x0, y, z, skin) {
     const x = Math.abs(x0);
     const d = skin(x0, y, z) - 0.011 - 0.002 * Math.sin(y * 300 + z * 120);
@@ -154,6 +166,11 @@ const GENS = {
     forme: { machoire: 0.98, joues: 1.06, nez: 1.05 }, corps: { large: 0.95 }, haut: '#d6543a', manches: '#d6543a', cils: 1.5, creoles: true,
     tenue: 'sweat', penche: 0.06, repos: [[0.15, 0.36], [-0.05, 0.42]],
   },
+  Camille: {
+    peau: '#e9bb9c', levres: '#b23a45', iris: '#5a4a2e', cheveux: '#3a2015', coiffure: 'queue', sourcils: [0.0036, 0.006],
+    forme: { machoire: 0.92, joues: 1.02, nez: 0.88 }, corps: { large: 0.93 }, haut: '#f4f3ee', manches: '#f4f3ee', veste: '#1b1b22', noeud: '#b4862f', cils: 1.6,
+    tenue: 'costume', badge: true, penche: 0.03, repos: [[0.13, 0.36], [-0.13, 0.36]],
+  },
 };
 export const connus = Object.keys(GENS);
 
@@ -223,14 +240,15 @@ export class Personnage {
       pose(sculpter((x, y, z) => fondre(t(x, y, z), boudin(x, y, z, 0, 0.6, -0.02, 0, 0.665, -0.012, 0.062, 0.06), 0.03), ...boite, 0.0115), mHaut, this.buste);
       pose(sculpter((x, y, z) => couper(creuser(t(x, y, z) - 0.011, enV(x, y, z, 0.31, 0.32, 0), 0.006), couper(Math.abs(x) - 0.128 * L - 0.12 * Math.max(0, 0.4 - y), y - 0.61)), ...boite, 0.0095), mVeste, this.buste);
       this.col(mHaut, 0.03, 0.16, L);
-      const noeud = tissu('#8d1f2b');
+      const noeud = tissu(p.noeud ?? '#8d1f2b');
       for (const s of [-1, 1]) {
         const aile = pose(sculpter((x, y, z) => boudin(x, y, z, 0, 0, 0, 0.045, 0, 0, 0.007, 0.0205), [-0.02, -0.03, -0.03], [0.075, 0.03, 0.03], 0.005), noeud, this.buste);
         aile.position.set(0, 0.606, 0.082); aile.scale.set(s * 1.15, 1.15, 0.6);
         if (s < 0) aile.material = Object.assign(noeud.clone(), { side: THREE.BackSide });
       }
       pose(new THREE.SphereGeometry(0.0115, 16, 12), noeud, this.buste).position.set(0, 0.606, 0.088);
-      for (let k = 0; k < 3; k++) pose(new THREE.SphereGeometry(0.006, 12, 8), metal, this.buste).position.set(0, 0.29 - k * 0.055, 0.147 + 0.012 * k);
+      for (let k = 0; k < 3; k++) pose(new THREE.SphereGeometry(0.006, 12, 8), metal, this.buste).position.set(0, 0.29 - k * 0.055, (p.corps.ventre ? 0.147 : 0.108) + (p.corps.ventre ? 0.012 : 0.001) * k);
+      if (p.badge) { const b = pose(pastille(), metal, this.buste); b.position.set(0.085, 0.435, 0.104); b.rotation.set(-0.12, 0.2, 0); }
     } else {
       pose(sculpter((x, y, z) => {
         const capuche = boudin(Math.abs(x), y, z, 0, 0.615, -0.085, 0.085, 0.625, -0.02, 0.036, 0.026);
@@ -252,7 +270,7 @@ export class Personnage {
     this.cou.add(this.tete);
     const f = peau(p.forme);
     pose(sculpter(f, [-0.115, -0.2, -0.125], [0.115, 0.135, 0.14], 0.0048), mPeau, this.tete);
-    pose(sculpter((x, y, z) => COIFFURES[p.coiffure](x, y, z, f), [-0.165, -0.15, -0.17], [0.165, 0.235, 0.14], 0.0056), mCheveux, this.tete);
+    pose(sculpter((x, y, z) => COIFFURES[p.coiffure](x, y, z, f), [-0.165, p.coiffure === 'queue' ? -0.26 : -0.15, -0.17], [0.165, 0.235, 0.14], 0.0056), mCheveux, this.tete);
     if (p.barbe) pose(sculpter(barbe(f), [-0.11, -0.14, -0.02], [0.11, 0.03, 0.13], 0.004), new THREE.MeshStandardMaterial({ color: p.barbe, roughness: 0.9 }), this.tete);
     if (p.moustache) pose(sculpter(moustache, [-0.07, -0.065, 0.05], [0.07, -0.015, 0.13], 0.003), new THREE.MeshStandardMaterial({ color: p.moustache, roughness: 0.8 }), this.tete);
     // Point du visage à la verticale de (x, y), pour poser la bouche et les sourcils à fleur de peau.
@@ -298,7 +316,7 @@ export class Personnage {
     this.dents.castShadow = false;
     this.humeur = { sourire: 0.15, ouvert: 0, colere: 0, surprise: 0 };
     this.cible = { ...this.humeur };
-    this.base = { ...this.humeur, colere: nom === 'Marco' ? 0.25 : 0, sourire: { Nadia: 0.2, Marco: 0.4, Lucie: 0.75, Bernard: 0.45, Inès: 0.55 }[nom] };
+    this.base = { ...this.humeur, colere: nom === 'Marco' ? 0.25 : 0, sourire: { Nadia: 0.2, Marco: 0.4, Lucie: 0.75, Bernard: 0.45, Inès: 0.55, Camille: 0.6 }[nom] };
     this.dessinerBouche();
 
     if (p.lunettes) {
@@ -442,8 +460,33 @@ export class Personnage {
       case 'surpris':
         this.exprimer({ surprise: 1, ouvert: 0.35, sourire: 0 }, 1.5);
         break;
+      case 'inviter': // « Faites vos jeux » : les deux mains s'ouvrent vers le tapis
+        for (const c of [0, 1]) this.geste(c, [[0.4, [0.27, 0.36, 0.42], [-0.1, 0.35, -0.9]], [0.7, [0.29, 0.355, 0.43], [-0.1, 0.4, -1]], [0.5, null]]);
+        this.exprimer({ sourire: 0.9, ouvert: 0.5 }, 1.6);
+        break;
+      case 'retourner':
+        for (const c of [0, 1]) this.geste(c, [[0.25, [0.09, 0.33, 0.44], [0.1, -0.1, 0]], [0.25, [0.12, 0.37, 0.46], [-0.3, 0.1, -0.5]], [0.5, null]]);
+        break;
+      case 'payer':
+        this.geste(0, [[0.3, [0.1, 0.34, 0.36], [0.1, 0, 0]], [0.35, [0.18, 0.33, 0.5], [0, 0.2, 0]], [0.5, null]]);
+        this.pencheBut = this.def.penche + 0.12; this.finPenche = this.t + 0.8;
+        this.exprimer({ sourire: 1, ouvert: 0.5 }, 3);
+        this.hochement = 0.9;
+        break;
+      case 'ramasser':
+        for (const c of [0, 1]) this.geste(c, [[0.35, [0.24, 0.335, 0.49], [0, 0.2, 0]], [0.45, [0.1, 0.335, 0.33], [0.05, -0.4, 0]], [0.5, null]]);
+        this.pencheBut = this.def.penche + 0.12; this.finPenche = this.t + 0.7;
+        this.exprimer({ sourire: 0.1 }, 2);
+        break;
       default:
     }
+  }
+
+  // Distribue n cartes : la main va au sabot, puis lance vers le tapis.
+  distribuer(n) {
+    const pas = [];
+    for (let k = 0; k < n; k++) pas.push([0.1, [0.37, 0.345, 0.35], [0.1, 0.3, 0]], [0.11, [0.17, 0.34, 0.47], [0, -0.2, 0]]);
+    this.geste(1, [...pas, [0.45, null]]);
   }
 
   reflechir(oui) {
@@ -466,6 +509,7 @@ export class Personnage {
       Marco: () => this.geste(1, Array.from({ length: 6 }, (_, k) => [0.1, [0.2, k % 2 ? 0.312 : 0.332, 0.4], [k % 2 ? 0.02 : 0.24, -0.45, 0]])),
       Lucie: () => { this.roulisBut = Math.random() < 0.5 ? 0.16 : -0.16; this.finRoulis = this.t + 2.2; this.exprimer({ surprise: 0.6, sourire: 0.6 }, 2); },
       Bernard: () => this.geste(1, [[0.45, [0.035, 0.715, 0.19], [-1.35, 0.7, 0], 1], [0.4, [0.075, 0.71, 0.17], [-1.35, 0.6, 0], 1], [0.5, null]]),
+      Camille: () => this.geste(0, [[0.45, [0.03, 0.6, 0.17], [-1.2, 0.6, 0.2], 1], [0.5, [0.045, 0.605, 0.17], [-1.2, 0.6, 0.2], 1], [0.5, null]]),
       Inès: () => { this.pencheBut = this.def.penche - 0.13; this.finPenche = this.t + 2.4; this.exprimer({ sourire: 0.8 }, 2); },
     }[this.nom];
     if (!this.bras[1].file.length && !this.reflexion) bouge();
@@ -561,6 +605,8 @@ function entre(mesh, a, b) {
   mesh.position.copy(a).add(b).multiplyScalar(0.5);
   mesh.quaternion.setFromUnitVectors(HAUT, b.clone().sub(a).normalize());
 }
+
+const pastille = () => sculpter((x, y, z) => pave(x, y, z, 0, 0, 0, 0.026, 0.008, 0.002, 0.0015), [-0.03, -0.012, -0.005], [0.03, 0.012, 0.005], 0.002);
 
 // Avant-bras : tube arrondi qui s'affine de la base (coude) vers le bout (poignet).
 function cone(ra, rb, l) {

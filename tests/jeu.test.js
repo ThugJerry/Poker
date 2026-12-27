@@ -1,3 +1,5 @@
+import { analyser, Donne, gainEnSuivant } from '../js/croupier.js';
+import { conseillerCroupier } from '../js/jeu-croupier.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { hasardGraine, lire, melanger, paquet } from '../js/cartes.js';
@@ -178,4 +180,63 @@ test('chaque raison du coach a une explication et une technique', () => {
   const p = situation({ moi: 'Ah Kd', tableau: 'Qs 7h 2d', styles: ['prudente'], agresseur: 0 });
   const a = conseiller(p, 0, hasardGraine(1), 200);
   assert.ok(a.pourquoi.length > 40 && a.technique);
+});
+
+/* ---------- Contre le croupier ---------- */
+
+const donneFixe = (moi, lui, tableau) => new Donne(10, Math.random, [moi[0], lui[0], moi[1], lui[1], ...tableau]);
+const C = (t) => t.split(' ').map((x) => '23456789TJQKA'.indexOf(x[0]) * 4 + 'shdc'.indexOf(x[1]));
+
+test('croupier : chaque issue paie ce que disent les règles', () => {
+  const cas = [
+    ['As Kd', '2h 3c', 'Ah 9d 7s 4c Jd', 'passe', 10],          // le croupier n'a même pas une paire
+    ['As Kd', '9h 3c', 'Ah 9d 7s 4c Jd', 'gagne', 30],
+    ['5s 3d', 'Ah Kc', '9d 7s 4c Jd 2h', 'passe', 10],
+    ['As Kd', 'Ah Kc', '9d 7s 4c 4d 2h', 'egalite', 0],
+    ['5s 3d', 'Ah Ac', '9d 7s 4c Jd 2h', 'perd', -30],
+    ['As 5s', '9h 3c', '9s 7s 4s Jd 2h', 'gagne', 40],          // couleur : ante payée 2 pour 1
+    ['As Ad', 'Kh Kc', 'Ah Ac 4c Kd 2h', 'gagne', 120],         // carré : 10 pour 1
+    ['As Ks', '9h 9c', 'Qs Js Ts 9d 2h', 'gagne', 1020],        // royale : 100 pour 1
+  ];
+  for (const [moi, lui, tab, issue, net] of cas) {
+    const d = donneFixe(C(moi), C(lui), C(tab));
+    d.choisir(true); d.carteSuivante(); d.carteSuivante();
+    const r = d.finir();
+    assert.equal(r.issue, issue, `${moi} / ${lui} / ${tab}`);
+    assert.equal(r.net, net, `${moi} / ${lui} / ${tab}`);
+    assert.equal(r.rendu, 30 + net);
+  }
+});
+
+test('croupier : abandonner coûte l’ante, quoi qu’il arrive', () => {
+  for (let k = 0; k < 500; k++) {
+    const d = new Donne(25);
+    d.choisir(false); d.carteSuivante(); d.carteSuivante();
+    const r = d.finir();
+    assert.equal(r.net, -25); assert.equal(r.rendu, 0); assert.equal(d.suivi, 0);
+    assert.equal(new Set([...d.moi, ...d.lui, ...d.tableau]).size, 9);
+  }
+});
+
+test('croupier : le calcul du coach correspond à des milliers de fins jouées', () => {
+  const g = hasardGraine(4), moi = C('Kd 8c'), flop = C('8h Js 2d');
+  const a = analyser(moi, flop), N = 40000;
+  let s = 0;
+  for (let k = 0; k < N; k++) {
+    const reste = melanger(paquet().filter((c) => !moi.includes(c) && !flop.includes(c)), g);
+    s += gainEnSuivant(evaluer([...moi, ...flop, reste[2], reste[3]]), evaluer([reste[0], reste[1], ...flop, reste[2], reste[3]]));
+  }
+  assert.ok(Math.abs(s / N - a.moyenne) < 0.05, `${s / N} contre ${a.moyenne}`);
+  assert.ok(Math.abs(a.gagne + a.perd + a.egal + a.passe - 1) < 1e-9);
+});
+
+test('croupier : conseils évidents', () => {
+  const avis = (m, f) => conseillerCroupier({ moi: C(m), tableau: C(f), ante: 10 });
+  assert.equal(avis('As Ad', 'Ah 7c 2d').type, 'suivre');
+  assert.equal(avis('Ks 4s', '9s 7s 2d').type, 'suivre');
+  assert.equal(avis('2s 3d', 'Kh Qc 9d').type, 'coucher');
+  for (const [m, f] of [['As Ad', 'Ah 7c 2d'], ['2s 3d', 'Kh Qc 9d'], ['Ks 4s', '9s 7s 2d'], ['Js Td', '9h 9c 4d']]) {
+    const c = avis(m, f);
+    assert.doesNotMatch(JSON.stringify([c.pourquoi, c.main, c.note, c.repere, c.tirage]), /undefined|NaN/);
+  }
 });

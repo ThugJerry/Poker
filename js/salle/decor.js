@@ -138,3 +138,82 @@ export function environnement(rendu) {
   g.dispose();
   return t;
 }
+
+/* ---------- Table du croupier, en demi-lune ---------- */
+
+// Tour de la table : bord droit côté croupier (z = arriere), arrondi côté joueur (z = avant).
+function contour(a, arriere, avant) {
+  const s = new THREE.Shape(), m = arriere + 0.3, r = 0.1;
+  s.moveTo(-a + r, arriere); s.lineTo(a - r, arriere); s.quadraticCurveTo(a, arriere, a, arriere + r); s.lineTo(a, m);
+  s.absellipse(0, m, a, avant - m, 0, Math.PI, false);
+  s.lineTo(-a, arriere + r); s.quadraticCurveTo(-a, arriere, -a + r, arriere);
+  return s;
+}
+
+export function construireDemiLune(a, arriere, avant, imprimer) {
+  const t = new THREE.Group(), forme = contour(a, arriere, avant), P = avant - arriere, D = 1100;
+  const feutre = texture(Math.round(2 * a * D), Math.round(P * D), (g, l, h) => {
+    g.fillStyle = '#1c5f49'; g.fillRect(0, 0, l, h);
+    bruit(g, l, h, 90000, 'rgba(255,255,255,.045)', 'rgba(0,0,0,.07)');
+    // Le dessin se fait en mètres, comme la salle.
+    g.save(); g.scale(D, D); g.translate(a, -arriere); imprimer(g); g.restore();
+  });
+  const surface = new THREE.ShapeGeometry(forme, 64);
+  { const p = surface.attributes.position, u = surface.attributes.uv, I = surface.index.array;
+    for (let i = 0; i < p.count; i++) { const x = p.getX(i), z = p.getY(i); u.setXY(i, x / (2 * a) + 0.5, 1 - (z - arriere) / P); p.setXYZ(i, x, 0, z); }
+    for (let i = 0; i < I.length; i += 3) [I[i], I[i + 1]] = [I[i + 1], I[i]];
+    surface.computeVertexNormals(); }
+  const tapis = new THREE.Mesh(surface, new THREE.MeshPhysicalMaterial({ map: feutre, roughness: 0.97, sheen: 0.4, sheenRoughness: 0.7, sheenColor: new THREE.Color('#6fc2a0') }));
+  tapis.receiveShadow = true; t.add(tapis);
+
+  const pts = forme.getSpacedPoints(260).slice(0, -1), n = pts.length;
+  const normales = pts.map((_, i) => { const u = pts[(i + 1) % n].clone().sub(pts[(i - 1 + n) % n]).normalize(); return new THREE.Vector2(u.y, -u.x); });
+  const anneau = (dehors, r, y, matiere, aplat) => {
+    const m = 18, S = [], I = [];
+    for (let i = 0; i <= n; i++) for (let j = 0; j <= m; j++) {
+      const p = pts[i % n], v = normales[i % n], f = (j / m) * Math.PI * 2, e = dehors + Math.cos(f) * r;
+      S.push(p.x + v.x * e, y + Math.sin(f) * r * aplat, p.y + v.y * e);
+      if (i && j) { const k = i * (m + 1) + j; I.push(k - m - 2, k - m - 1, k, k - m - 2, k, k - 1); }
+    }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(S, 3)); g.setIndex(I); g.computeVertexNormals();
+    const o = new THREE.Mesh(g, matiere); o.castShadow = o.receiveShadow = true; t.add(o);
+  };
+  const cuir = new THREE.MeshPhysicalMaterial({ color: '#2a1a16', roughness: 0.42, clearcoat: 0.25, clearcoatRoughness: 0.5, side: THREE.DoubleSide });
+  const bois = new THREE.MeshPhysicalMaterial({ color: '#6b3a1d', roughness: 0.38, clearcoat: 0.5, clearcoatRoughness: 0.3, side: THREE.DoubleSide });
+  anneau(0.055, 0.06, -0.012, cuir, 0.45);
+  anneau(0.115, 0.024, -0.025, bois, 1.3);
+  anneau(0.002, 0.005, 0.002, new THREE.MeshStandardMaterial({ color: '#c79a46', metalness: 0.9, roughness: 0.35, side: THREE.DoubleSide }), 1);
+  const dessous = new THREE.Mesh(new THREE.ExtrudeGeometry(contour(a + 0.1, arriere - 0.1, avant + 0.1), { depth: 0.12, bevelEnabled: false, curveSegments: 64 }), bois);
+  dessous.rotation.x = Math.PI / 2; dessous.position.y = -0.035; dessous.castShadow = true; t.add(dessous);
+  const pied = new THREE.Mesh(new THREE.LatheGeometry([[0.34, 0], [0.34, 0.05], [0.16, 0.1], [0.11, 0.3], [0.15, 0.48], [0.24, 0.6]].map(([x, y]) => new THREE.Vector2(x, y)), 40), bois);
+  pied.position.y = SOL; pied.castShadow = true; t.add(pied);
+  return t;
+}
+
+// Caisse de jetons devant le croupier : les jetons y sont couchés, par couleur.
+export function caisse(lots, x, z) {
+  const g = new THREE.Group(), bois = new THREE.MeshStandardMaterial({ color: '#23150e', roughness: 0.45 });
+  const L = 0.4, P = 0.13;
+  for (const [l, h, p, dx, dz] of [[L + 0.03, 0.012, P + 0.03, 0, 0], [L + 0.03, 0.03, 0.012, 0, P / 2 + 0.01], [L + 0.03, 0.03, 0.012, 0, -P / 2 - 0.01], [0.012, 0.03, P + 0.03, L / 2 + 0.01, 0], [0.012, 0.03, P + 0.03, -L / 2 - 0.01, 0]]) {
+    const o = new THREE.Mesh(new THREE.BoxGeometry(l, h, p), bois); o.position.set(dx, h / 2, dz); o.castShadow = o.receiveShadow = true; g.add(o);
+  }
+  const m = new THREE.Matrix4(), q = new THREE.Quaternion(), un = new THREE.Vector3(1, 1, 1);
+  lots.forEach((lot, k) => {
+    const n = 13, o = new THREE.InstancedMesh(lot.geometry, lot.material, n);
+    for (let i = 0; i < n; i++) o.setMatrixAt(i, m.compose(new THREE.Vector3(-0.156 + k * 0.078, 0.034, -P / 2 + 0.008 + i * 0.0094), q.setFromEuler(new THREE.Euler(Math.PI / 2, i * 1.3, 0)), un));
+    o.castShadow = o.receiveShadow = true; g.add(o);
+  });
+  g.position.set(x, 0, z);
+  return g;
+}
+
+// Sabot : la boîte d'où sortent les cartes, ouverture vers -x.
+export function sabot(dos) {
+  const g = new THREE.Group(), noir = new THREE.MeshPhysicalMaterial({ color: '#17151a', roughness: 0.25, clearcoat: 0.8 });
+  const s = new THREE.Shape(); s.moveTo(0.13, 0); s.lineTo(-0.1, 0); s.lineTo(-0.055, 0.085); s.lineTo(0.13, 0.12); s.closePath();
+  const c = new THREE.Mesh(new THREE.ExtrudeGeometry(s, { depth: 0.115, bevelEnabled: true, bevelSize: 0.006, bevelThickness: 0.006, bevelSegments: 3 }), noir);
+  c.position.z = -0.0575; c.castShadow = c.receiveShadow = true; g.add(c);
+  const carte = new THREE.Mesh(new THREE.PlaneGeometry(0.095, 0.07), new THREE.MeshStandardMaterial({ map: dos, roughness: 0.5, side: THREE.DoubleSide }));
+  carte.position.set(-0.088, 0.045, 0); carte.rotation.order = 'ZYX'; carte.rotation.set(0, -Math.PI / 2, -0.49); g.add(carte);
+  return g;
+}

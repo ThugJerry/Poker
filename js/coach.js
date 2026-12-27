@@ -7,6 +7,7 @@ import { TECHNIQUE_DE, TECHNIQUES } from './techniques.js';
 // Les mots entre [[...]] ouvrent leur définition dans l'interface.
 export const LEXIQUE = {
   abattage: ['Abattage', "La fin de la main : les joueurs encore en jeu montrent leurs cartes et la meilleure combinaison gagne le pot."],
+  ante: ['Ante', "Contre le croupier : la mise que tu poses avant de voir tes cartes. Si tu abandonnes, tu la perds."],
   blindes: ['Blindes', "Deux petites mises obligatoires, posées avant de voir ses cartes. Elles tournent d’un joueur à chaque main. Sans elles, tout le monde attendrait les As."],
   bluff: ['Bluff', "Miser avec une mauvaise main pour que les autres se couchent."],
   bouton: ['Bouton', "Le jeton D (« dealer »). Il tourne à chaque main. Le joueur qui l’a parle en dernier après le flop : c’est la meilleure place, car il voit ce que font les autres."],
@@ -110,7 +111,7 @@ export function noteMain(cartes, tableau) {
   return seule ? `Une grande partie de cette main est au milieu : d’autres peuvent avoir mieux.` : 'Une main très forte : le but est maintenant de faire payer les autres.';
 }
 
-function phraseTirages(t, tour) {
+export function phraseTirages(t, tour) {
   if (!t || t.total < 4) return null;
   const vers = t.couleur && t.suite ? 'une [[couleur]] ou une [[suite]]' : t.couleur ? 'une [[couleur]]' : 'une [[suite]]';
   const restantes = tour === 'flop' ? 47 : 46;
